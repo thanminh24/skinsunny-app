@@ -6,6 +6,7 @@ from pathlib import Path
 
 from sqlalchemy.orm import Session
 
+import app.database.init_db  # noqa: F401
 from app.core.config import settings
 from app.core.db import SessionLocal
 from app.demo_accounts import create_demo_accounts

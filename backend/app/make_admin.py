@@ -6,6 +6,7 @@ import argparse
 
 from sqlalchemy.orm import Session
 
+import app.database.init_db  # noqa: F401
 from app.core.db import SessionLocal
 from app.modules.users.service import get_user_by_email
 
