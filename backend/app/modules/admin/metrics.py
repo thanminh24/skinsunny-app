@@ -29,6 +29,12 @@ UX_KEYS = {
 }
 
 
+WEEK_FORMAT = '%G-W%V'
+REPORT_DAYS = 30
+SCAN_TREND_WEEKS = 12
+TOPIC_TREND_WEEKS = 4
+
+
 def _is_ux_survey(answers: dict | None) -> bool:
     if not answers:
         return False
@@ -208,111 +214,93 @@ def _growth_stats(db: Session) -> dict:
     }
 
 
-def build_status_report(db: Session) -> dict:
-    now = datetime.datetime.now(datetime.timezone.utc)
-    cutoff_30d = now - datetime.timedelta(days=30)
-    today = now.date()
-    cutoff_date = cutoff_30d.date()
+def _average(analyses: list[SkinAnalysis], score: str) -> float:
+    if not analyses:
+        return 0.0
+    return round(mean(getattr(item, score) for item in analyses), 1)
 
-    analyses = (
-        db.query(SkinAnalysis).order_by(SkinAnalysis.analyzed_at.asc()).all()
-    )
-    total_scans = len({analysis.user_id for analysis in analyses})
 
-    weekly_scan_raw: dict[str, list[SkinAnalysis]] = {}
+def _weekly_scans(analyses: list[SkinAnalysis]) -> list[dict]:
+    """Counts scans and averages scores for each of the last weeks."""
+    weeks: dict[str, list[SkinAnalysis]] = {}
     for analysis in analyses:
         if analysis.analyzed_at:
-            week = analysis.analyzed_at.strftime('%G-W%V')
-            weekly_scan_raw.setdefault(week, []).append(analysis)
-
-    weekly_scan_trend = [
+            week = analysis.analyzed_at.strftime(WEEK_FORMAT)
+            weeks.setdefault(week, []).append(analysis)
+    trend = [
         {
             'week': week,
             'count': len(items),
-            'avg_overall': round(mean(item.overall_score for item in items), 1),
-            'avg_hydration': round(
-                mean(item.hydration_score for item in items), 1
-            ),
-            'avg_acne': round(mean(item.acne_score for item in items), 1),
-            'avg_texture': round(mean(item.texture_score for item in items), 1),
+            'avg_overall': _average(items, 'overall_score'),
+            'avg_hydration': _average(items, 'hydration_score'),
+            'avg_acne': _average(items, 'acne_score'),
+            'avg_texture': _average(items, 'texture_score'),
         }
-        for week, items in sorted(weekly_scan_raw.items())
-    ][-12:]
-
-    recent_analyses = [
-        analysis
-        for analysis in analyses
-        if analysis.analyzed_at and analysis.analyzed_at >= cutoff_30d
+        for week, items in sorted(weeks.items())
     ]
-    if recent_analyses:
-        last_month_avg_scores = {
-            'count': len({analysis.user_id for analysis in recent_analyses}),
-            'overall': round(
-                mean(analysis.overall_score for analysis in recent_analyses), 1
-            ),
-            'hydration': round(
-                mean(analysis.hydration_score for analysis in recent_analyses),
-                1,
-            ),
-            'acne': round(
-                mean(analysis.acne_score for analysis in recent_analyses), 1
-            ),
-            'texture': round(
-                mean(analysis.texture_score for analysis in recent_analyses), 1
-            ),
-        }
-    else:
-        last_month_avg_scores = {
-            'count': 0,
-            'overall': 0.0,
-            'hydration': 0.0,
-            'acne': 0.0,
-            'texture': 0.0,
-        }
+    return trend[-SCAN_TREND_WEEKS:]
 
-    user_messages = (
+
+def _average_scores(analyses: list[SkinAnalysis]) -> dict:
+    return {
+        'count': len({analysis.user_id for analysis in analyses}),
+        'overall': _average(analyses, 'overall_score'),
+        'hydration': _average(analyses, 'hydration_score'),
+        'acne': _average(analyses, 'acne_score'),
+        'texture': _average(analyses, 'texture_score'),
+    }
+
+
+def _message_topics(content: str) -> list[str]:
+    lower = content.lower()
+    return [
+        topic
+        for topic, keywords in _TOPIC_CLUSTERS.items()
+        if any(keyword in lower for keyword in keywords)
+    ]
+
+
+def _chat_topics(db: Session) -> tuple[dict[str, int], list[dict]]:
+    """Counts what users ask about, in total and for the last weeks."""
+    messages = (
         db.query(AIChatMessage)
         .filter(AIChatMessage.role == 'user')
         .order_by(AIChatMessage.created_at.asc())
         .all()
     )
-
-    topic_counts: dict[str, int] = {topic: 0 for topic in _TOPIC_CLUSTERS}
-    weekly_topics: dict[str, dict[str, int]] = {}
-
-    for message in user_messages:
-        lower = message.content.lower()
-        matched = [
-            topic
-            for topic, keywords in _TOPIC_CLUSTERS.items()
-            if any(keyword in lower for keyword in keywords)
-        ]
-        week = (
-            message.created_at.strftime('%G-W%V')
-            if message.created_at
-            else None
-        )
-        for topic in matched:
-            topic_counts[topic] += 1
-            if week:
-                weekly_topics.setdefault(week, {}).setdefault(topic, 0)
-                weekly_topics[week][topic] += 1
-
-    weekly_topic_trend = [
-        {'week': week, **weekly_topics[week]}
-        for week in sorted(weekly_topics.keys())[-4:]
+    totals: Counter[str] = Counter()
+    weeks: dict[str, Counter[str]] = {}
+    for message in messages:
+        topics = _message_topics(message.content)
+        totals.update(topics)
+        if topics and message.created_at:
+            week = message.created_at.strftime(WEEK_FORMAT)
+            weeks.setdefault(week, Counter()).update(topics)
+    trend = [
+        {'week': week, **weeks[week]}
+        for week in sorted(weeks)[-TOPIC_TREND_WEEKS:]
     ]
+    ordered = {t: totals[t] for t in _TOPIC_CLUSTERS if totals[t]}
+    return ordered, trend
 
+
+def build_status_report(db: Session) -> dict:
+    """Collects the numbers of the admin's status page."""
+    now = datetime.datetime.now(datetime.timezone.utc)
+    cutoff = now - datetime.timedelta(days=REPORT_DAYS)
+    analyses = (
+        db.query(SkinAnalysis).order_by(SkinAnalysis.analyzed_at.asc()).all()
+    )
+    recent = [a for a in analyses if a.analyzed_at and a.analyzed_at >= cutoff]
+    topics, topic_trend = _chat_topics(db)
     return {
-        'total_scans': total_scans,
-        'weekly_scan_trend': weekly_scan_trend,
-        'last_month_avg_scores': last_month_avg_scores,
+        'total_scans': len({analysis.user_id for analysis in analyses}),
+        'weekly_scan_trend': _weekly_scans(analyses),
+        'last_month_avg_scores': _average_scores(recent),
         'routine_completion_rate': _routine_completion_rate(
-            db, today, cutoff_date
+            db, now.date(), cutoff.date()
         ),
-        'topic_distribution': {
-            key: value for key, value in topic_counts.items() if value > 0
-        },
-        'weekly_topic_trend': weekly_topic_trend,
+        'topic_distribution': topics,
+        'weekly_topic_trend': topic_trend,
         'growth_stats': _growth_stats(db),
     }

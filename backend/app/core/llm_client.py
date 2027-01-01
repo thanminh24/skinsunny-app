@@ -19,6 +19,7 @@ logger = logging.getLogger(__name__)
 
 # Ordered fallback chain: tried in sequence when the primary model fails with 402/429/503.
 # Only text/chat models here (not multimodal) — vision calls pass an explicit model.
+_RETRY_STATUSES = (402, 429, 503)
 _FALLBACK_MODELS = [
     'google/gemma-4-31b-it:free',
     'liquid/lfm-2.5-1.2b-instruct:free',
@@ -55,6 +56,80 @@ def _call_once(
     return content
 
 
+def _check_settings() -> None:
+    if not settings.openrouter_enabled:
+        raise RuntimeError('OpenRouter is disabled in the settings')
+    if not settings.openrouter_api_key:
+        raise RuntimeError('The OpenRouter key is not configured')
+
+
+def _attempts(model: str | None) -> list[tuple[str, int, str]]:
+    """Lists what to try in order: each model with each key."""
+    primary = model or settings.openrouter_chat_model
+    models = list(dict.fromkeys([primary, *_FALLBACK_MODELS]))
+    keys = [settings.openrouter_api_key]
+    if settings.openrouter_api_key_fallback:
+        keys.append(settings.openrouter_api_key_fallback)
+    return [(m, i, key) for m in models for i, key in enumerate(keys)]
+
+
+def _open_client(api_key: str, timeout: float) -> httpx.Client:
+    return httpx.Client(
+        base_url=settings.openrouter_base_url,
+        headers={
+            'Authorization': f'Bearer {api_key}',
+            'Content-Type': 'application/json',
+            'HTTP-Referer': settings.public_base_url,
+            'X-Title': settings.app_name,
+        },
+        timeout=timeout,
+    )
+
+
+def _log_failure(model: str, key_index: int, start: float, what: object):
+    elapsed = time.monotonic() - start
+    logger.warning(
+        'LLM failure on %s (key %d) after %.2fs: %s',
+        model,
+        key_index,
+        elapsed,
+        what,
+    )
+
+
+def _try_all(attempts: list[tuple[str, int, str]], payload: dict) -> str:
+    """Returns the first reply.
+
+    A refusal for credit, rate or load moves on to the next key, then the
+    next model. Timeouts and unreadable replies are not tried again.
+    """
+    timeout = float(settings.ai_service_timeout)
+    start = time.monotonic()
+    last_exc = RuntimeError('All LLM models/keys exhausted')
+    for model, key_index, api_key in attempts:
+        try:
+            with _open_client(api_key, timeout) as client:
+                return _call_once(client, model, payload, timeout, start)
+        except httpx.TimeoutException as exc:
+            _log_failure(model, key_index, start, exc)
+            raise RuntimeError(
+                f'LLM request timed out after {timeout}s'
+            ) from exc
+        except httpx.HTTPStatusError as exc:
+            status = exc.response.status_code
+            reply = exc.response.text[:200]
+            _log_failure(model, key_index, start, f'HTTP {status}: {reply}')
+            last_exc = RuntimeError(f'LLM API error: {status}')
+            if status not in _RETRY_STATUSES:
+                raise last_exc from exc
+        except (KeyError, IndexError) as exc:
+            _log_failure(model, key_index, start, exc)
+            raise RuntimeError(
+                f'Unexpected LLM response format: {exc}'
+            ) from exc
+    raise last_exc
+
+
 def chat(
     messages: list[dict[str, Any]],
     model: str | None = None,
@@ -81,14 +156,7 @@ def chat(
     Raises:
         RuntimeError: On API failure or unexpected response format.
     """
-    if not settings.openrouter_enabled:
-        raise RuntimeError(
-            'OpenRouter is disabled. Set OPENROUTER_ENABLED=true in .env'
-        )
-    if not settings.openrouter_api_key:
-        raise RuntimeError('OPENROUTER_API_KEY is not configured')
-
-    primary = model or settings.openrouter_chat_model
+    _check_settings()
     payload: dict[str, Any] = {
         'messages': messages,
         'temperature': temperature,
@@ -96,84 +164,7 @@ def chat(
     }
     if response_format:
         payload['response_format'] = response_format
-
-    timeout = float(settings.ai_service_timeout)
-
-    # Resilience: try the primary model then model fallbacks; for each model try
-    # the primary API key then the optional fallback key. 402/429/503 advances to
-    # the next key, then the next model. Timeouts and parse errors are not retried.
-    seen: set[str] = set()
-    attempt_models: list[str] = []
-    for m in [primary] + _FALLBACK_MODELS:
-        if m not in seen:
-            seen.add(m)
-            attempt_models.append(m)
-
-    api_keys = [settings.openrouter_api_key]
-    if settings.openrouter_api_key_fallback:
-        api_keys.append(settings.openrouter_api_key_fallback)
-
-    start = time.monotonic()
-    last_exc: Exception | None = None
-
-    for attempt_model in attempt_models:
-        for key_index, api_key in enumerate(api_keys):
-            try:
-                with httpx.Client(
-                    base_url=settings.openrouter_base_url,
-                    headers={
-                        'Authorization': f'Bearer {api_key}',
-                        'Content-Type': 'application/json',
-                        'HTTP-Referer': settings.public_base_url,
-                        'X-Title': settings.app_name,
-                    },
-                    timeout=timeout,
-                ) as client:
-                    return _call_once(
-                        client, attempt_model, payload, timeout, start
-                    )
-            except httpx.TimeoutException as exc:
-                elapsed = time.monotonic() - start
-                logger.error(
-                    'LLM timeout on %s (key %d) after %.2fs: %s',
-                    attempt_model,
-                    key_index,
-                    elapsed,
-                    exc,
-                )
-                raise RuntimeError(
-                    f'LLM request timed out after {timeout}s'
-                ) from exc
-            except httpx.HTTPStatusError as exc:
-                status = exc.response.status_code
-                elapsed = time.monotonic() - start
-                logger.warning(
-                    'LLM HTTP %s on %s (key %d) after %.2fs — %s',
-                    status,
-                    attempt_model,
-                    key_index,
-                    elapsed,
-                    exc.response.text[:200],
-                )
-                last_exc = RuntimeError(f'LLM API error: {status}')
-                if status not in (402, 429, 503):
-                    raise last_exc from exc  # non-retryable status
-                # 402/429/503 → try next key, then next model
-                continue
-            except (KeyError, IndexError) as exc:
-                elapsed = time.monotonic() - start
-                logger.error(
-                    'LLM unexpected response on %s (key %d) after %.2fs: %s',
-                    attempt_model,
-                    key_index,
-                    elapsed,
-                    exc,
-                )
-                raise RuntimeError(
-                    f'Unexpected LLM response format: {exc}'
-                ) from exc
-
-    raise last_exc or RuntimeError('All LLM models/keys exhausted')
+    return _try_all(_attempts(model), payload)
 
 
 def chat_with_json_output(

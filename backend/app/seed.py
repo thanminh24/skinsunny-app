@@ -19,6 +19,28 @@ CONDITION_ROUTINE_CSV = (
 )
 
 
+STEP_KEY_COLUMNS = (
+    'condition_code',
+    'routine_version',
+    'locale',
+    'session',
+    'step_order',
+)
+OPTIONAL_STEP_COLUMNS = (
+    'session_vi',
+    'product_form',
+    'concentration_summary',
+    'dose_amount',
+    'application_area',
+    'how_to_apply',
+    'frequency',
+    'wait_time',
+    'avoid_or_do_not_mix',
+    'notes',
+    'expected_timeline',
+)
+
+
 def _json_list(value: str | None) -> list:
     if not value:
         return []
@@ -33,122 +55,79 @@ def _bool(value: str | None) -> bool:
     return str(value or '').strip().lower() in {'true', '1', 'yes', 'y'}
 
 
-def seed_condition_routine_kb(db: Session) -> None:
-    if not CONDITION_ROUTINE_CSV.exists():
-        return
+def _text(row: dict, column: str, default: str = '') -> str:
+    return (row.get(column) or default).strip()
 
-    with CONDITION_ROUTINE_CSV.open(
-        'r', encoding='utf-8-sig', newline=''
-    ) as handle:
-        rows = list(csv.DictReader(handle))
 
-    existing_conditions = {
-        condition.condition_code: condition
-        for condition in db.query(SkinCondition).all()
-    }
+def _step_key(row: dict) -> tuple[str, str, str, str, int]:
+    """Identifies a routine step; the first three parts are its scope."""
+    return (
+        _text(row, 'condition_code'),
+        _text(row, 'routine_version', 'v1'),
+        _text(row, 'locale', 'vi-VN'),
+        _text(row, 'session'),
+        int(row.get('step_order') or 0),
+    )
+
+
+def _save_conditions(db: Session, rows: list[dict]) -> None:
+    known = {c.condition_code: c for c in db.query(SkinCondition).all()}
     for row in rows:
-        condition_code = (row.get('condition_code') or '').strip()
-        if not condition_code:
-            continue
-        condition = existing_conditions.get(condition_code)
-        if not condition:
-            condition = SkinCondition(condition_code=condition_code)
-            db.add(condition)
-            existing_conditions[condition_code] = condition
-        condition.condition_en = (
-            row.get('condition_en') or condition_code
-        ).strip()
-        condition.condition_vi = (
-            row.get('condition_vi') or condition_code
-        ).strip()
-        condition.routine_version = (row.get('routine_version') or 'v1').strip()
-        condition.locale = (row.get('locale') or 'vi-VN').strip()
+        code = _text(row, 'condition_code')
+        if code not in known:
+            known[code] = SkinCondition(condition_code=code)
+            db.add(known[code])
+        condition = known[code]
+        condition.condition_en = _text(row, 'condition_en', code)
+        condition.condition_vi = _text(row, 'condition_vi', code)
+        condition.routine_version = _text(row, 'routine_version', 'v1')
+        condition.locale = _text(row, 'locale', 'vi-VN')
         condition.source_refs = _json_list(row.get('source_refs_json'))
     db.commit()
 
-    csv_step_keys: set[tuple[str, str, str, str, int]] = set()
-    csv_scopes: set[tuple[str, str, str]] = set()
-    for row in rows:
-        condition_code = (row.get('condition_code') or '').strip()
-        routine_version = (row.get('routine_version') or 'v1').strip()
-        locale = (row.get('locale') or 'vi-VN').strip()
-        session = (row.get('session') or '').strip()
-        step_order = int(row.get('step_order') or 0)
-        csv_step_keys.add(
-            (condition_code, routine_version, locale, session, step_order)
-        )
-        csv_scopes.add((condition_code, routine_version, locale))
 
-    existing_steps = {
-        (
-            step.condition_code,
-            step.routine_version,
-            step.locale,
-            step.session,
-            step.step_order,
-        ): step
+def _fill_step(step: ConditionRoutineStep, row: dict) -> None:
+    for column in OPTIONAL_STEP_COLUMNS:
+        setattr(step, column, _text(row, column) or None)
+    step.step_category = _text(row, 'step_category')
+    step.step_name = _text(row, 'step_name')
+    step.active_ingredients = _json_list(row.get('active_ingredients_json'))
+    step.is_prescription_only = _bool(row.get('is_prescription_only'))
+    step.source_refs = _json_list(row.get('source_refs_json'))
+
+
+def _save_steps(db: Session, rows: list[dict]) -> None:
+    """Writes the steps and deletes those the file no longer has."""
+    wanted = {_step_key(row) for row in rows}
+    scopes = {key[:3] for key in wanted}
+    known = {
+        tuple(getattr(step, column) for column in STEP_KEY_COLUMNS): step
         for step in db.query(ConditionRoutineStep).all()
     }
-
-    for step_key, step in list(existing_steps.items()):
-        scope = step_key[:3]
-        if scope in csv_scopes and step_key not in csv_step_keys:
+    for key, step in known.items():
+        if key[:3] in scopes and key not in wanted:
             db.delete(step)
-            existing_steps.pop(step_key, None)
-
     for row in rows:
-        condition_code = (row.get('condition_code') or '').strip()
-        if not condition_code:
-            continue
-        routine_version = (row.get('routine_version') or 'v1').strip()
-        locale = (row.get('locale') or 'vi-VN').strip()
-        session = (row.get('session') or '').strip()
-        step_order = int(row.get('step_order') or 0)
-        step_key = (
-            condition_code,
-            routine_version,
-            locale,
-            session,
-            step_order,
-        )
-        source_refs = _json_list(row.get('source_refs_json'))
-
-        step = existing_steps.get(step_key)
-        if not step:
-            step = ConditionRoutineStep(
-                condition_code=condition_code,
-                routine_version=routine_version,
-                locale=locale,
-                session=session,
-                step_order=step_order,
+        key = _step_key(row)
+        if key not in known:
+            known[key] = ConditionRoutineStep(
+                **dict(zip(STEP_KEY_COLUMNS, key))
             )
-            db.add(step)
-            existing_steps[step_key] = step
-        step.session_vi = (row.get('session_vi') or '').strip() or None
-        step.step_category = (row.get('step_category') or '').strip()
-        step.step_name = (row.get('step_name') or '').strip()
-        step.product_form = (row.get('product_form') or '').strip() or None
-        step.active_ingredients = _json_list(row.get('active_ingredients_json'))
-        step.concentration_summary = (
-            row.get('concentration_summary') or ''
-        ).strip() or None
-        step.dose_amount = (row.get('dose_amount') or '').strip() or None
-        step.application_area = (
-            row.get('application_area') or ''
-        ).strip() or None
-        step.how_to_apply = (row.get('how_to_apply') or '').strip() or None
-        step.frequency = (row.get('frequency') or '').strip() or None
-        step.wait_time = (row.get('wait_time') or '').strip() or None
-        step.avoid_or_do_not_mix = (
-            row.get('avoid_or_do_not_mix') or ''
-        ).strip() or None
-        step.notes = (row.get('notes') or '').strip() or None
-        step.expected_timeline = (
-            row.get('expected_timeline') or ''
-        ).strip() or None
-        step.is_prescription_only = _bool(row.get('is_prescription_only'))
-        step.source_refs = source_refs
+            db.add(known[key])
+        _fill_step(known[key], row)
     db.commit()
+
+
+def seed_condition_routine_kb(db: Session) -> None:
+    """Loads the routine table from its CSV file, if the file is there."""
+    if not CONDITION_ROUTINE_CSV.exists():
+        return
+    with CONDITION_ROUTINE_CSV.open(
+        'r', encoding='utf-8-sig', newline=''
+    ) as handle:
+        rows = [r for r in csv.DictReader(handle) if _text(r, 'condition_code')]
+    _save_conditions(db, rows)
+    _save_steps(db, rows)
 
 
 def seed() -> None:

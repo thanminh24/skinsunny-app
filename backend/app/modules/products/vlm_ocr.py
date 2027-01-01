@@ -40,6 +40,52 @@ PRODUCT_CATEGORIES = [
     'Kem chống nắng',
     'Toner',
 ]
+_CATEGORY_LIST = ', '.join(f'"{c}"' for c in PRODUCT_CATEGORIES)
+LABEL_PROMPT = (
+    'You are a pharmaceutical/cosmetic product label reader specializing in Vietnamese drug and skincare labels. '
+    'Extract information from the label image. Do your best even if the image is blurry or partially obscured — '
+    'extract whatever text is legible. '
+    'Return ONLY a JSON object with these exact keys:\n'
+    '- brand: the brand/manufacturer name (string or null)\n'
+    '- product_name: the product name without brand (string or null)\n'
+    '- drug_form: the dosage form/type such as "Thuốc mỡ tra mắt", "Viên nén", "Dung dịch nhỏ mắt", '
+    '"Kem bôi da", "Thuốc tiêm", "Viên uống", "Gel bôi", "Siro uống", "Thuốc nhỏ mũi" etc. '
+    'Read it exactly as printed on the label. (string or null)\n'
+    f'- category: classify into EXACTLY ONE of: {_CATEGORY_LIST}. '
+    'Use "Làm sạch" for cleansers/face washes/soaps. '
+    'Use "Dưỡng ẩm" for moisturizers/creams/lotions/ointments. '
+    'Use "Treatment" for serums/essences/ampoules/spot treatments/actives. '
+    'Use "Kem chống nắng" for sunscreens/SPF products. '
+    'Use "Toner" for toners/mists/essences with watery texture. '
+    'Return null if does not fit any category.\n'
+    '- is_dermatology_relevant: boolean. Set true if the product is: '
+    '(1) any topical skin product applied to the skin surface (cream, gel, lotion, ointment, solution for skin), '
+    '(2) skincare/cosmetic product, '
+    '(3) systemic medication commonly used alongside dermatology treatment: antibiotics (doxycycline, minocycline, azithromycin, erythromycin, tetracycline etc.), '
+    'antifungals (fluconazole, itraconazole), retinoids (isotretinoin/Accutane), corticosteroids (oral), '
+    'liver support/hepatoprotective drugs (silymarin, TUDCA, NAC — used during isotretinoin therapy), '
+    'zinc supplements, spironolactone, metformin (used for hormonal acne). '
+    'Set false for drugs with NO connection to skin/dermatology: cardiovascular drugs, diabetes-only drugs, '
+    'respiratory drugs, neurological drugs, psychiatric drugs, anticoagulants, chemotherapy, etc.\n'
+    '- inci_text: the full raw ingredient/composition list text as printed on the label (string or null)\n'
+    '- ingredients: array of objects with "name" (string) and "dosage" (exact amount as printed: '
+    '"10mg/g", "1%", "500mg", "0.1mg/mL", or null if not specified). '
+    'Extract ALL ingredients. If an ingredient has no dosage listed, set dosage to null.\n'
+    'Rules: No markdown fences, no commentary, only the JSON object. '
+    'If this is not a medicine or pharmaceutical/cosmetic label at all, set is_dermatology_relevant to false and leave other fields null.'
+)
+
+
+def _image_part(image_bytes: bytes, mime_type: str | None) -> dict[str, Any]:
+    """Wraps an image the way the chat API expects it."""
+    mime_type = mime_type or 'image/jpeg'
+    if not mime_type.startswith('image/'):
+        raise RuntimeError(
+            f'Uploaded file does not appear to be an image: {mime_type}'
+        )
+    image_b64 = base64.b64encode(image_bytes).decode('ascii')
+    url = f'data:{mime_type};base64,{image_b64}'
+    return {'type': 'image_url', 'image_url': {'url': url}}
 
 
 def _parse_bool(value: Any, default: bool = True) -> bool:
@@ -125,77 +171,19 @@ class VLMIngredientExtractor:
         image_bytes: bytes | None = None,
         mime_type: str | None = None,
     ) -> VLMOCRResult:
-        category_list = ', '.join(f'"{c}"' for c in PRODUCT_CATEGORIES)
-        prompt = (
-            'You are a pharmaceutical/cosmetic product label reader specializing in Vietnamese drug and skincare labels. '
-            'Extract information from the label image. Do your best even if the image is blurry or partially obscured — '
-            'extract whatever text is legible. '
-            'Return ONLY a JSON object with these exact keys:\n'
-            '- brand: the brand/manufacturer name (string or null)\n'
-            '- product_name: the product name without brand (string or null)\n'
-            '- drug_form: the dosage form/type such as "Thuốc mỡ tra mắt", "Viên nén", "Dung dịch nhỏ mắt", '
-            '"Kem bôi da", "Thuốc tiêm", "Viên uống", "Gel bôi", "Siro uống", "Thuốc nhỏ mũi" etc. '
-            'Read it exactly as printed on the label. (string or null)\n'
-            f'- category: classify into EXACTLY ONE of: {category_list}. '
-            'Use "Làm sạch" for cleansers/face washes/soaps. '
-            'Use "Dưỡng ẩm" for moisturizers/creams/lotions/ointments. '
-            'Use "Treatment" for serums/essences/ampoules/spot treatments/actives. '
-            'Use "Kem chống nắng" for sunscreens/SPF products. '
-            'Use "Toner" for toners/mists/essences with watery texture. '
-            'Return null if does not fit any category.\n'
-            '- is_dermatology_relevant: boolean. Set true if the product is: '
-            '(1) any topical skin product applied to the skin surface (cream, gel, lotion, ointment, solution for skin), '
-            '(2) skincare/cosmetic product, '
-            '(3) systemic medication commonly used alongside dermatology treatment: antibiotics (doxycycline, minocycline, azithromycin, erythromycin, tetracycline etc.), '
-            'antifungals (fluconazole, itraconazole), retinoids (isotretinoin/Accutane), corticosteroids (oral), '
-            'liver support/hepatoprotective drugs (silymarin, TUDCA, NAC — used during isotretinoin therapy), '
-            'zinc supplements, spironolactone, metformin (used for hormonal acne). '
-            'Set false for drugs with NO connection to skin/dermatology: cardiovascular drugs, diabetes-only drugs, '
-            'respiratory drugs, neurological drugs, psychiatric drugs, anticoagulants, chemotherapy, etc.\n'
-            '- inci_text: the full raw ingredient/composition list text as printed on the label (string or null)\n'
-            '- ingredients: array of objects with "name" (string) and "dosage" (exact amount as printed: '
-            '"10mg/g", "1%", "500mg", "0.1mg/mL", or null if not specified). '
-            'Extract ALL ingredients. If an ingredient has no dosage listed, set dosage to null.\n'
-            'Rules: No markdown fences, no commentary, only the JSON object. '
-            'If this is not a medicine or pharmaceutical/cosmetic label at all, set is_dermatology_relevant to false and leave other fields null.'
-        )
-
-        content: list[dict[str, Any]] = [{'type': 'text', 'text': prompt}]
-
         if image_url:
             mime_type, image_bytes = self._download_image_bytes(image_url)
-
         if image_bytes:
-            if len(image_bytes) == 0:
-                raise RuntimeError(
-                    'Uploaded image file is empty — please select a valid photo'
-                )
-            resolved_mime_type = mime_type or 'image/jpeg'
-            if not resolved_mime_type.startswith('image/'):
-                raise RuntimeError(
-                    f'Uploaded file does not appear to be an image: {resolved_mime_type}'
-                )
-            image_b64 = base64.b64encode(image_bytes).decode('ascii')
-            content.append(
-                {
-                    'type': 'image_url',
-                    'image_url': {
-                        'url': f'data:{resolved_mime_type};base64,{image_b64}'
-                    },
-                }
-            )
+            source = _image_part(image_bytes, mime_type)
         elif raw_text:
-            content.append(
-                {
-                    'type': 'text',
-                    'text': f'Ingredient list text from label: {raw_text}',
-                }
-            )
+            text = f'Ingredient list text from label: {raw_text}'
+            source = {'type': 'text', 'text': text}
         else:
             raise RuntimeError(
-                'An image or ingredient text is required for OCR — no input was provided'
+                'An image or ingredient text is required for OCR — '
+                'no input was provided'
             )
-
+        content = [{'type': 'text', 'text': LABEL_PROMPT}, source]
         raw = llm_chat(
             messages=[{'role': 'user', 'content': content}],
             model=_openrouter_model_id(settings.vlm_ocr_model),
@@ -203,26 +191,27 @@ class VLMIngredientExtractor:
             max_tokens=2000,
             response_format={'type': 'json_object'},
         )
+        return self._label_result(raw, raw_text)
+
+    def _label_result(self, raw: str, raw_text: str | None) -> VLMOCRResult:
+        """Checks the model's reply and turns it into a result."""
         parsed = self._extract_json_from_text(raw)
         if not isinstance(parsed, dict):
             parsed = {}
-        raw_ingredients = parsed.get('ingredients') or []
-        ingredients = self._normalize_ingredients(
-            raw_ingredients, parsed.get('inci_text') or raw_text or ''
-        )
-        raw_category = parsed.get('category')
-        category = raw_category if raw_category in PRODUCT_CATEGORIES else None
-        is_dermatology_relevant = _parse_bool(
-            parsed.get('is_dermatology_relevant'), default=True
-        )
+        inci_text = parsed.get('inci_text') or raw_text
+        category = parsed.get('category')
         return VLMOCRResult(
             brand=parsed.get('brand'),
             product_name=parsed.get('product_name'),
             drug_form=parsed.get('drug_form'),
-            category=category,
-            is_dermatology_relevant=is_dermatology_relevant,
-            inci_text=parsed.get('inci_text') or raw_text,
-            ingredients=ingredients,
+            category=category if category in PRODUCT_CATEGORIES else None,
+            is_dermatology_relevant=_parse_bool(
+                parsed.get('is_dermatology_relevant'), default=True
+            ),
+            inci_text=inci_text,
+            ingredients=self._normalize_ingredients(
+                parsed.get('ingredients') or [], inci_text or ''
+            ),
             raw_response={'raw': raw},
             provider='openrouter',
         )

@@ -31,6 +31,9 @@ _SCALAR_ENRICH_FIELDS = (
 _JSON_ENRICH_FIELDS = ('suitable_for', 'not_suitable_for', 'skin_concerns_help')
 
 
+KEY_INGREDIENTS = 3
+
+
 def _normalize_text(value: str | None) -> str:
     return (value or '').strip().lower()
 
@@ -237,75 +240,46 @@ def scan_product(
     return product
 
 
-def create_product_from_scan(
-    db: Session,
-    user: User,
-    *,
-    name: str,
-    brand: str | None = None,
-    barcode: str | None = None,
-    category: str | None = None,
-    drug_form: str | None = None,
-    ingredients_text: str | None = None,
-    structured_ingredients: list[OCRIngredient] | None = None,
-    scan_method: str = 'manual',
+def _add_product(
+    db: Session, user: User, name: str, details: dict[str, str | None]
 ) -> Product:
-    clean_name = name.strip()
-    if not clean_name:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail='Product name is required',
-        )
-
-    clean_barcode = barcode.strip() if barcode else None
-    product = _find_owned_product(
-        db,
-        user,
-        barcode=clean_barcode,
-        name=clean_name,
-        brand=brand,
-        drug_form=drug_form,
+    """Creates a product owned by the user; blank details become empty."""
+    clean = {key: (value or '').strip() for key, value in details.items()}
+    product = Product(
+        owner_user_id=user.id,
+        barcode=clean['barcode'] or None,
+        name=name,
+        brand=clean['brand'] or None,
+        category=clean['category'] or 'unknown',
+        drug_form=clean['drug_form'] or None,
+        is_verified=False,
+        suitable_for=[],
+        not_suitable_for=[],
+        skin_concerns_help=[],
+        description=None,
     )
+    db.add(product)
+    db.flush()
+    return product
 
-    if not product:
-        product = Product(
-            owner_user_id=user.id,
-            barcode=clean_barcode,
-            name=clean_name,
-            brand=(brand.strip() if brand and brand.strip() else None),
-            category=(category or 'unknown').strip() or 'unknown',
-            drug_form=drug_form.strip() if drug_form else None,
-            is_verified=False,
-            suitable_for=[],
-            not_suitable_for=[],
-            skin_concerns_help=[],
-            description=None,
-        )
-        db.add(product)
+
+def _find_or_add_ingredient(db: Session, name: str) -> Ingredient:
+    ingredient = (
+        db.query(Ingredient).filter(Ingredient.name.ilike(name)).first()
+    )
+    if not ingredient:
+        ingredient = Ingredient(name=name, inci_name=name)
+        db.add(ingredient)
         db.flush()
-    elif drug_form:
-        product.drug_form = drug_form.strip()
+    return ingredient
 
-    ocr_items: list[OCRIngredient] = []
-    if structured_ingredients:
-        ocr_items = structured_ingredients
-    elif ingredients_text:
-        ocr_items = [
-            OCRIngredient(name=n)
-            for n in _parse_ingredient_names(ingredients_text)
-        ]
 
-    for idx, item in enumerate(ocr_items, start=1):
-        ingredient = (
-            db.query(Ingredient)
-            .filter(Ingredient.name.ilike(item.name))
-            .first()
-        )
-        if not ingredient:
-            ingredient = Ingredient(name=item.name, inci_name=item.name)
-            db.add(ingredient)
-            db.flush()
-
+def _link_ingredients(
+    db: Session, product: Product, items: list[OCRIngredient]
+) -> None:
+    """Adds the ingredients that the product does not list yet."""
+    for position, item in enumerate(items, start=1):
+        ingredient = _find_or_add_ingredient(db, item.name)
         exists = (
             db.query(ProductIngredient)
             .filter(
@@ -319,18 +293,57 @@ def create_product_from_scan(
                 ProductIngredient(
                     product_id=product.id,
                     ingredient_id=ingredient.id,
-                    position_in_list=idx,
-                    is_key_ingredient=idx <= 3,
+                    position_in_list=position,
+                    is_key_ingredient=position <= KEY_INGREDIENTS,
                     dosage_text=item.dosage,
                 )
             )
 
+
+def _scanned_items(
+    structured: list[OCRIngredient] | None, text: str | None
+) -> list[OCRIngredient]:
+    if structured:
+        return structured
+    return [OCRIngredient(name=name) for name in _parse_ingredient_names(text)]
+
+
+def create_product_from_scan(
+    db: Session,
+    user: User,
+    *,
+    name: str,
+    brand: str | None = None,
+    barcode: str | None = None,
+    category: str | None = None,
+    drug_form: str | None = None,
+    ingredients_text: str | None = None,
+    structured_ingredients: list[OCRIngredient] | None = None,
+    scan_method: str = 'manual',
+) -> Product:
+    """Saves a scanned product, or adds to the one the user already has."""
+    name = name.strip()
+    if not name:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail='Product name is required',
+        )
+    barcode = barcode.strip() if barcode else None
+    details = {'barcode': barcode, 'brand': brand, 'drug_form': drug_form}
+    product = _find_owned_product(db, user, name=name, **details)
+    if not product:
+        details['category'] = category
+        product = _add_product(db, user, name, details)
+    elif drug_form:
+        product.drug_form = drug_form.strip()
+    items = _scanned_items(structured_ingredients, ingredients_text)
+    _link_ingredients(db, product, items)
     db.add(
         ProductScanLog(
             user_id=user.id,
             product_id=product.id,
-            barcode=clean_barcode,
-            query_text=clean_name,
+            barcode=barcode,
+            query_text=name,
             scan_method=scan_method,
         )
     )

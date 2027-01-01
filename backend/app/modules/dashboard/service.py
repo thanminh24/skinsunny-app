@@ -20,6 +20,15 @@ from app.modules.users.models import User
 _TIP_CACHE: dict[str, str] = {}
 
 
+BADGES = ((30, 'Legend'), (14, 'Consistency Pro'), (7, 'Skin Tracker'))
+QUICK_ACTIONS = [
+    {'label': 'Chụp ảnh', 'route': '/camera'},
+    {'label': 'Chat AI', 'route': '/chat'},
+    {'label': 'Scan sản phẩm', 'route': '/product-analysis'},
+    {'label': 'Xem routine', 'route': '/routine'},
+]
+
+
 def count_streak(days: set[date], today: date) -> int:
     """Count days in a row, ending today or yesterday."""
     day = today if today in days else today - timedelta(days=1)
@@ -89,88 +98,64 @@ def _static_tip_fallback(user: User) -> str:
     return tip
 
 
-def home_summary(db: Session, user: User) -> dict:
-    captures = (
-        diary_captures_query(db, user)
-        .order_by(SkinCapture.captured_at.desc())
-        .limit(30)
-        .all()
-    )
-    today = datetime.now(timezone.utc).date()
-    today_capture = next(
-        (
-            capture
-            for capture in captures
-            if (
-                capture.captured_at.astimezone(timezone.utc).date()
-                if capture.captured_at.tzinfo
-                else capture.captured_at.date()
-            )
-            == today
-        ),
-        None,
-    )
-    latest_analysis = (
-        db.query(SkinAnalysis)
-        .filter(SkinAnalysis.user_id == user.id)
-        .order_by(SkinAnalysis.analyzed_at.desc())
-        .first()
-    )
-    streak_days = _compute_capture_streak(captures)
-    badge = 'Newbie'
-    if streak_days >= 30:
-        badge = 'Legend'
-    elif streak_days >= 14:
-        badge = 'Consistency Pro'
-    elif streak_days >= 7:
-        badge = 'Skin Tracker'
+def _today_capture(
+    captures: list[SkinCapture], today: date
+) -> SkinCapture | None:
+    for capture in captures:
+        taken = capture.captured_at
+        if taken.tzinfo:
+            taken = taken.astimezone(timezone.utc)
+        if taken.date() == today:
+            return capture
+    return None
 
-    routines = (
+
+def _badge(streak_days: int) -> str:
+    for days, name in BADGES:
+        if streak_days >= days:
+            return name
+    return 'Newbie'
+
+
+def _routine_today(db: Session, user: User, today: date) -> dict:
+    """Shows how far the newest active routine is done today."""
+    routine = (
         db.query(Routine)
         .filter(Routine.user_id == user.id, Routine.is_active.is_(True))
         .order_by(Routine.updated_at.desc())
+        .first()
+    )
+    if not routine:
+        return {'progress_pct': 0.0, 'next_step': None, 'routine_name': None}
+    steps = (
+        db.query(RoutineStep)
+        .filter(RoutineStep.routine_id == routine.id)
+        .order_by(RoutineStep.step_order.asc())
         .all()
     )
-    today = datetime.now(timezone.utc).date()
-    routine_payload = {
-        'progress_pct': 0.0,
-        'next_step': None,
-        'routine_name': None,
+    completions = (
+        db.query(RoutineStepCompletion.routine_step_id)
+        .filter(
+            RoutineStepCompletion.user_id == user.id,
+            RoutineStepCompletion.completed_on == today,
+            RoutineStepCompletion.routine_step_id.in_([s.id for s in steps]),
+        )
+        .all()
+    )
+    done = {row.routine_step_id for row in completions}
+    left = [step.step_name for step in steps if step.id not in done]
+    return {
+        'routine_id': routine.id,
+        'routine_name': routine.name,
+        'progress_pct': round(len(done) / len(steps) * 100, 2)
+        if steps
+        else 0.0,
+        'next_step': left[0] if left else None,
     }
-    if routines:
-        routine = routines[0]
-        steps = (
-            db.query(RoutineStep)
-            .filter(RoutineStep.routine_id == routine.id)
-            .order_by(RoutineStep.step_order.asc())
-            .all()
-        )
-        completions = (
-            db.query(RoutineStepCompletion)
-            .filter(
-                RoutineStepCompletion.user_id == user.id,
-                RoutineStepCompletion.completed_on == today,
-                RoutineStepCompletion.routine_step_id.in_(
-                    [step.id for step in steps] or ['']
-                ),
-            )
-            .all()
-        )
-        completed_ids = {item.routine_step_id for item in completions}
-        next_step = next(
-            (step.step_name for step in steps if step.id not in completed_ids),
-            None,
-        )
-        routine_payload = {
-            'routine_id': routine.id,
-            'routine_name': routine.name,
-            'progress_pct': round((len(completed_ids) / len(steps)) * 100, 2)
-            if steps
-            else 0.0,
-            'next_step': next_step,
-        }
 
-    unread_notifications = (
+
+def _unread_notifications(db: Session, user: User) -> int:
+    return (
         db.query(func.count(NotificationLog.id))
         .filter(
             NotificationLog.user_id == user.id,
@@ -179,20 +164,32 @@ def home_summary(db: Session, user: User) -> dict:
         .scalar()
         or 0
     )
-    tip = get_ai_tip_of_day(user, latest_analysis)
+
+
+def home_summary(db: Session, user: User) -> dict:
+    """Collects everything the home page shows."""
+    captures = (
+        diary_captures_query(db, user)
+        .order_by(SkinCapture.captured_at.desc())
+        .limit(30)
+        .all()
+    )
+    latest_analysis = (
+        db.query(SkinAnalysis)
+        .filter(SkinAnalysis.user_id == user.id)
+        .order_by(SkinAnalysis.analyzed_at.desc())
+        .first()
+    )
+    today = datetime.now(timezone.utc).date()
+    streak_days = _compute_capture_streak(captures)
     return {
         'user': user,
-        'unread_notifications': int(unread_notifications),
-        'today_capture': today_capture,
+        'unread_notifications': _unread_notifications(db, user),
+        'today_capture': _today_capture(captures, today),
         'latest_analysis': latest_analysis,
         'streak_days': streak_days,
-        'badge': badge,
-        'routine_today': routine_payload,
-        'ai_tip_of_day': tip,
-        'quick_actions': [
-            {'label': 'Chụp ảnh', 'route': '/camera'},
-            {'label': 'Chat AI', 'route': '/chat'},
-            {'label': 'Scan sản phẩm', 'route': '/product-analysis'},
-            {'label': 'Xem routine', 'route': '/routine'},
-        ],
+        'badge': _badge(streak_days),
+        'routine_today': _routine_today(db, user, today),
+        'ai_tip_of_day': get_ai_tip_of_day(user, latest_analysis),
+        'quick_actions': QUICK_ACTIONS,
     }

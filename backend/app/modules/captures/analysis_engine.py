@@ -52,6 +52,66 @@ class FaceAnalysisArtifacts:
     acne_regions: list[dict[str, float]] | None = None
 
 
+SCORE_FIELDS = (
+    'acne_score',
+    'wrinkle_score',
+    'pores_score',
+    'brightness_score',
+    'hydration_score',
+    'texture_score',
+    'dark_spots_score',
+)
+MIN_ACNE_SCORE, MAX_ACNE_SCORE = 15, 98
+MAX_REGION_PENALTY, MAX_AREA_PENALTY = 15, 25
+AREA_PENALTY_RATE = 250
+
+
+def _photo_payload(capture: SkinCapture, user: User, path: str) -> dict:
+    """Builds the request for the AI service from one stored photo."""
+    image_b64 = base64.b64encode(Path(path).read_bytes()).decode('utf-8')
+    ext = Path(path).suffix.lstrip('.').lower()
+    return {
+        'image_b64': image_b64,
+        'image_format': ext if ext in ('png', 'webp') else 'jpeg',
+        'capture_id': capture.id,
+        'user_id': user.id,
+        'run_segmentation': True,
+        'run_classification': True,
+    }
+
+
+def _error_detail(response: httpx.Response) -> str:
+    fallback = 'AI service rejected the image.'
+    try:
+        body = response.json()
+    except ValueError:
+        return response.text or fallback
+    return str(body.get('detail') or body.get('message') or fallback)
+
+
+def _post_photo(payload: dict) -> dict:
+    with httpx.Client(timeout=settings.ai_service_timeout) as client:
+        response = client.post(
+            f'{settings.ai_service_url}/ai/analyze', json=payload
+        )
+    if response.status_code >= status.HTTP_400_BAD_REQUEST:
+        raise HTTPException(
+            status_code=response.status_code, detail=_error_detail(response)
+        )
+    return response.json()
+
+
+def _scores(data: dict, probs: dict[str, float]) -> dict[str, int]:
+    """Turns model probabilities into scores; visible acne lowers one."""
+    scores = {field: probs_to_score(field, probs) for field in SCORE_MAPPING}
+    regions = len(data.get('acne_regions', []))
+    area = data.get('acne_area_ratio', 0.0) * AREA_PENALTY_RATE
+    penalty = min(MAX_REGION_PENALTY, regions) + min(MAX_AREA_PENALTY, area)
+    acne = scores['acne_score'] - penalty
+    scores['acne_score'] = int(max(MIN_ACNE_SCORE, min(MAX_ACNE_SCORE, acne)))
+    return scores
+
+
 class LocalFaceAnalyzer:
     """Adapter that calls the AI Inference Service for real model-backed analysis."""
 
@@ -102,114 +162,58 @@ class LocalFaceAnalyzer:
     def _call_ai_service(
         self, capture: SkinCapture, user: User, image_path: str
     ) -> FaceAnalysisArtifacts:
-        logger.info(f'Calling AI service for capture={capture.id}')
         start = time.monotonic()
-
-        with open(image_path, 'rb') as f:
-            image_b64 = base64.b64encode(f.read()).decode('utf-8')
-
-        ext = Path(image_path).suffix.lstrip('.').lower()
-        if ext not in ('jpeg', 'jpg', 'png', 'webp'):
-            ext = 'jpeg'
-        if ext == 'jpg':
-            ext = 'jpeg'
-
-        payload = {
-            'image_b64': image_b64,
-            'image_format': ext,
-            'capture_id': capture.id,
-            'user_id': user.id,
-            'run_segmentation': True,
-            'run_classification': True,
-        }
-
         try:
-            with httpx.Client(timeout=settings.ai_service_timeout) as client:
-                resp = client.post(
-                    f'{settings.ai_service_url}/ai/analyze', json=payload
-                )
-                if resp.status_code >= 400:
-                    detail = 'AI service rejected the image.'
-                    try:
-                        body = resp.json()
-                        detail = str(
-                            body.get('detail') or body.get('message') or detail
-                        )
-                    except ValueError:
-                        detail = resp.text or detail
-                    raise HTTPException(
-                        status_code=resp.status_code, detail=detail
-                    )
-                data = resp.json()
+            data = _post_photo(_photo_payload(capture, user, image_path))
         except HTTPException:
             raise
         except Exception as exc:
             elapsed = time.monotonic() - start
             logger.error(f'AI service failed after {elapsed:.2f}s: {exc}')
             raise
-
-        elapsed = time.monotonic() - start
-        ai_notes = data.get('notes', [])
         logger.info(
-            'capture=%s AI responded in %.2fs | top=%s | regions=%d | severity=%s | notes=%s',
+            'capture=%s AI responded in %.2fs | top=%s | severity=%s | notes=%s',
             capture.id,
-            elapsed,
+            time.monotonic() - start,
             data.get('top_problem', 'Unknown'),
-            len(data.get('acne_regions', [])),
             data.get('acne_severity_label', '?'),
-            ai_notes,
+            data.get('notes', []),
         )
-
         probs = data.get('face_problems', {})
         if not probs:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail='Face classifier model did not return probabilities. Analysis score was not created.',
+                detail='Face classifier model did not return probabilities. '
+                'Analysis score was not created.',
             )
-        acne_regions = data.get('acne_regions', [])
-        acne_area_ratio = data.get('acne_area_ratio', 0.0)
         overlay_b64 = data.get('overlay_image_b64')
-
-        scores = {
-            field: probs_to_score(field, probs) for field in SCORE_MAPPING
-        }
-
-        seg_penalty = min(15, len(acne_regions)) + min(
-            25, acne_area_ratio * 250
+        heatmap_url = (
+            self._save_overlay_b64(overlay_b64, capture)
+            if overlay_b64
+            else None
         )
-        scores['acne_score'] = int(
-            max(15, min(98, scores['acne_score'] - seg_penalty))
-        )
+        return self._artifacts(data, _scores(data, probs), heatmap_url)
 
-        detected_zones = build_zone_breakdown_from_probs(probs, scores)
-
-        heatmap_url = None
-        if overlay_b64:
-            heatmap_url = self._save_overlay_b64(overlay_b64, capture)
-
+    def _artifacts(
+        self, data: dict, scores: dict[str, int], heatmap_url: str | None
+    ) -> FaceAnalysisArtifacts:
+        top_problem = data.get('top_problem')
+        top_confidence = data.get('top_confidence', 0.0)
         return FaceAnalysisArtifacts(
             model_version=self.model_version,
             confidence_score=round(data.get('top_confidence', 0.75), 2),
-            acne_score=scores['acne_score'],
-            wrinkle_score=scores['wrinkle_score'],
-            pores_score=scores['pores_score'],
-            brightness_score=scores['brightness_score'],
-            hydration_score=scores['hydration_score'],
-            texture_score=scores['texture_score'],
-            dark_spots_score=scores['dark_spots_score'],
-            detected_zones=detected_zones,
+            **{field: scores[field] for field in SCORE_FIELDS},
+            detected_zones=build_zone_breakdown_from_probs(
+                data['face_problems'], scores
+            ),
             heatmap_url=heatmap_url,
             notes=data.get('notes', ['AI service analysis completed']),
             acne_severity=data.get('acne_severity_label'),
             acne_severity_confidence=data.get('acne_severity_confidence', 0.0),
-            face_condition_top1={
-                data.get('top_problem', 'Unknown'): data.get(
-                    'top_confidence', 0.0
-                )
-            }
-            if data.get('top_problem')
-            else {},
-            acne_regions=acne_regions,
+            face_condition_top1=(
+                {top_problem: top_confidence} if top_problem else {}
+            ),
+            acne_regions=data.get('acne_regions', []),
         )
 
     def _save_overlay_b64(self, overlay_b64: str, capture: SkinCapture) -> str:
