@@ -8,6 +8,7 @@ from app.modules.ai_chat import models as ai_chat_models  # noqa: F401
 from app.modules.auth import models as auth_models  # noqa: F401
 from app.modules.billing import models as billing_models  # noqa: F401
 from app.modules.captures import models as capture_models  # noqa: F401
+from app.modules.feedback import models as feedback_models  # noqa: F401
 from app.modules.notifications import models as notification_models  # noqa: F401
 from app.modules.products import models as product_models  # noqa: F401
 from app.modules.routines import models as routine_models  # noqa: F401

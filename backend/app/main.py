@@ -20,6 +20,7 @@ from app.modules.auth.router import router as auth_router
 from app.modules.billing.router import router as billing_router
 from app.modules.captures.router import router as captures_router
 from app.modules.dashboard.router import router as dashboard_router
+from app.modules.feedback.router import router as feedback_router
 from app.modules.history.router import router as history_router
 from app.modules.notifications.router import router as notifications_router
 from app.modules.products.router import router as products_router
@@ -123,6 +124,7 @@ _routers = [
     billing_router,
     notifications_router,
     surveys_router,
+    feedback_router,
     admin_router,
 ]
 for router in _routers:
