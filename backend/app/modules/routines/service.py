@@ -420,6 +420,7 @@ def regenerate_routine(db: Session, user: User, routine_id: str) -> dict:
         )
 
     routine.is_ai_generated = True
+    routine.updated_at = datetime.now(timezone.utc)
     if condition:
         routine.name = f'Lộ trình cho {condition.condition_vi}'
     db.add(routine)

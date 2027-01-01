@@ -20,27 +20,24 @@ from app.modules.users.models import User
 _TIP_CACHE: dict[str, str] = {}
 
 
-def _compute_capture_streak(captures: list[SkinCapture]) -> int:
-    if not captures:
-        return 0
-    unique_days = sorted(
-        {
-            capture.captured_at.astimezone(timezone.utc).date()
-            if capture.captured_at.tzinfo
-            else capture.captured_at.date()
-            for capture in captures
-        },
-        reverse=True,
-    )
+def count_streak(days: set[date], today: date) -> int:
+    """Count days in a row, ending today or yesterday."""
+    day = today if today in days else today - timedelta(days=1)
     streak = 0
-    current = datetime.now(timezone.utc).date()
-    for day in unique_days:
-        if day == current or day == current - timedelta(days=streak):
-            streak += 1
-            current = day
-        else:
-            break
+    while day in days:
+        streak += 1
+        day -= timedelta(days=1)
     return streak
+
+
+def _compute_capture_streak(captures: list[SkinCapture]) -> int:
+    days = {
+        capture.captured_at.astimezone(timezone.utc).date()
+        if capture.captured_at.tzinfo
+        else capture.captured_at.date()
+        for capture in captures
+    }
+    return count_streak(days, datetime.now(timezone.utc).date())
 
 
 def get_ai_tip_of_day(user: User, latest_analysis: SkinAnalysis | None) -> str:
