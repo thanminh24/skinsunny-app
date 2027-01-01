@@ -115,8 +115,7 @@ backend/app/
 │   ├── products/           # Skincare product catalog
 │   ├── notifications/      # User notifications
 │   └── settings/           # User preferences
-├── seed.py                 # Reference data seeding
-└── static/                 # Served static files
+└── seed.py                 # Reference data seeding
 ```
 
 ## Security Architecture

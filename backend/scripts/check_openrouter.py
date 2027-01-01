@@ -2,8 +2,8 @@
 """Test OpenRouter API connectivity and model listing.
 
 Usage:
-    python scripts/test_openrouter.py
-    python scripts/test_openrouter.py --chat "Hello, what skincare do you recommend for oily skin?"
+    python scripts/check_openrouter.py
+    python scripts/check_openrouter.py --chat "Hello, what skincare do you recommend for oily skin?"
 """
 
 import argparse

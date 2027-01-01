@@ -67,3 +67,4 @@ db-ops-backups/
 # Stray accidental output file
 /--width
 --full-page
+*.tsbuildinfo

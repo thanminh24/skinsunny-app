@@ -62,11 +62,6 @@ app.add_middleware(
 # Static files
 Path(settings.upload_dir).mkdir(parents=True, exist_ok=True)
 app.mount('/media', StaticFiles(directory=settings.upload_dir), name='media')
-app.mount(
-    '/static',
-    StaticFiles(directory=Path(__file__).resolve().parent.parent / 'static'),
-    name='static',
-)
 
 
 @app.get('/health')

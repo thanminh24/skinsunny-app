@@ -11,7 +11,7 @@ from app.core.db import SessionLocal
 from app.core.security import decode_token
 from app.modules.admin.models import AdminAccessEvent
 
-_SKIP_PREFIXES = ('/health', '/media', '/static')
+_SKIP_PREFIXES = ('/health', '/media')
 # The account path only deletes accounts; logging that keeps a dead user id.
 ACCOUNT_PATH = '/api/v1/settings/account'
 _SKIP_API_PREFIXES = ('/api/v1/admin',)
