@@ -1,0 +1,118 @@
+services:
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.frontend
+      args:
+        VITE_API_BASE_URL: /api/v1
+    ports:
+      - "5173:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - app-net
+    restart: unless-stopped
+
+  admin-portal:
+    build:
+      context: ./admin-portal
+      dockerfile: Dockerfile.admin
+    ports:
+      - "5174:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - app-net
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    expose:
+      - "8000"
+    env_file: ./backend/.env
+    environment:
+      DATABASE_URL: postgresql://skinsunny:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env at repo root}@db:5432/skinsunny
+      AI_SERVICE_URL: http://ai-service:8001
+      AI_SERVICE_ENABLED: "true"
+      AI_SERVICE_TIMEOUT: "120"
+      PUBLIC_BASE_URL: http://localhost:5173
+      ALLOW_ORIGINS: "http://localhost:5173,http://127.0.0.1:5173"
+      FRONTEND_URL: http://localhost:5173
+    volumes:
+      - uploads:/app/var/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+      ai-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health/live')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - app-net
+    restart: unless-stopped
+
+  db:
+    image: postgres:16-alpine
+    expose:
+      - "5432"
+    environment:
+      POSTGRES_DB: skinsunny
+      POSTGRES_USER: skinsunny
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env at repo root}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U skinsunny -d skinsunny"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - app-net
+    restart: unless-stopped
+
+  ai-service:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.ai
+      args:
+        PRELOAD_HF_MODEL: ${PRELOAD_HF_MODEL:-false}
+    expose:
+      - "8001"
+    environment:
+      FACE_SEGMENTATION_MODEL_PATH: ${FACE_SEGMENTATION_MODEL_PATH:-/app/models/acnes_model.pth}
+      FACE_CLASSIFIER_MODEL_PATH: ${FACE_CLASSIFIER_MODEL_PATH:-/app/models/face_problems_export.pkl}
+      ACNE_CLASSIFIER_MODEL_ID: ${ACNE_CLASSIFIER_MODEL_ID:-imfarzanansari/skintelligent-acne}
+      FACE_AI_CACHE_DIR: /app/var/model-cache
+      FACE_AI_MASK_THRESHOLD: ${FACE_AI_MASK_THRESHOLD:-0.2}
+      FACE_AI_MASK_OPACITY: ${FACE_AI_MASK_OPACITY:-0.85}
+      FACE_AI_MIN_COMPONENT_AREA: ${FACE_AI_MIN_COMPONENT_AREA:-40}
+    volumes:
+      - ./backend/models:/app/models:ro
+      - model-cache:/app/var/model-cache
+      - uploads:/app/var/uploads
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8001/health')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    networks:
+      - app-net
+    restart: unless-stopped
+
+networks:
+  app-net:
+    driver: bridge
+
+volumes:
+  pgdata:
+  uploads:
+  model-cache:

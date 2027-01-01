@@ -1,0 +1,571 @@
+@import "tailwindcss";
+
+/* ========================================
+   PRO BEAUTY-TECH DESIGN SYSTEM
+   Soft | Warm | Airy | Editorial | Minimal
+   ======================================== */
+
+:root {
+  /* ========================================
+     COLOR PALETTE (STRICT - 5 COLORS)
+     ======================================== */
+  
+  /* Core Colors */
+  --color-white: #FFFFFF;
+  --color-bg-base: #FFF4F2;
+  --color-surface-secondary: #F1D1D3;
+  --color-brand-primary: #FF9494;
+  --color-black: #000000;
+  
+  /* Color Role System */
+  --bg-base: #FFF4F2;
+  --surface-primary: #FFFFFF;
+  --surface-secondary: #F1D1D3;
+  --brand-primary: #FF9494;
+  
+  /* Text Hierarchy */
+  --text-primary: #000000;
+  --text-secondary: rgba(0, 0, 0, 0.60);
+  --text-tertiary: rgba(0, 0, 0, 0.38);
+  
+  /* Borders & Dividers */
+  --border-subtle: rgba(0, 0, 0, 0.10);
+  --border-muted: rgba(0, 0, 0, 0.08);
+  
+  /* Track & Progress */
+  --track-muted: #F1D1D3;
+  --progress-active: #FF9494;
+  
+  /* ========================================
+     LEGACY COMPATIBILITY MAPPING
+     ======================================== */
+  
+  --color-bg-primary: #FFF4F2;
+  --color-bg-secondary: #FFFFFF;
+  --color-bg-card: #FFFFFF;
+  
+  --color-primary: #000000;
+  --color-primary-foreground: #FFFFFF;
+  --color-switch-background: #F1D1D3;
+  
+  --color-accent: #FF9494;
+  --color-accent-foreground: #000000;
+  
+  --color-text-primary: #000000;
+  --color-text-secondary: rgba(0, 0, 0, 0.60);
+  --color-text-muted: rgba(0, 0, 0, 0.38);
+  
+  --color-border: rgba(0, 0, 0, 0.10);
+  --color-border-light: rgba(241, 209, 211, 0.3);
+  
+  /* ========================================
+     RADIUS SYSTEM (8pt Rhythm)
+     ======================================== */
+  
+  --radius-small: 12px;
+  --radius-medium: 20px;
+  --radius-large: 28px;
+  --radius-xlarge: 32px;
+  --radius-pill: 9999px;
+  
+  /* Legacy */
+  --radius-sm: 12px;
+  --radius-md: 20px;
+  --radius-lg: 28px;
+  
+  /* ========================================
+     SPACING SYSTEM (8pt Grid)
+     ======================================== */
+  
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 16px;
+  --spacing-lg: 24px;
+  --spacing-xl: 32px;
+  --spacing-2xl: 48px;
+  --spacing-3xl: 64px;
+  
+  /* ========================================
+     SHADOW SYSTEM (Soft & Subtle)
+     ======================================== */
+  
+  --shadow-soft: 0 1px 4px rgba(0, 0, 0, 0.04);
+  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.06);
+  --shadow-float: 0 4px 16px rgba(255, 148, 148, 0.12);
+  --shadow-modal: 0 8px 32px rgba(0, 0, 0, 0.08);
+  
+  /* ========================================
+     GLASSMORPHISM
+     ======================================== */
+  
+  --glass-bg: rgba(255, 244, 242, 0.6);
+  --glass-blur: 24px;
+  --glass-border: rgba(255, 255, 255, 0.2);
+  
+  /* ========================================
+     TRANSITIONS (Soft & Pro)
+     ======================================== */
+  
+  --transition-fast: 0.15s ease-out;
+  --transition-base: 0.3s ease-out;
+  --transition-slow: 0.5s ease-out;
+  
+  /* ========================================
+     FLOAT INTERACTION
+     ======================================== */
+  
+  --float-distance: -4px;
+  --float-shadow: 0 6px 20px rgba(255, 148, 148, 0.15);
+}
+
+/* ========================================
+   BASE STYLES (Warm & Airy)
+   ======================================== */
+
+body {
+  background-color: var(--bg-base);
+  color: var(--text-secondary);
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  line-height: 1.6;
+}
+
+/* ========================================
+   TYPOGRAPHY HIERARCHY (Strong & Clean)
+   ======================================== */
+
+h1, h2, h3, h4, h5, h6 {
+  color: var(--text-primary);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+h1 {
+  font-size: 2rem; /* 32px */
+  font-weight: 700;
+}
+
+h2 {
+  font-size: 1.5rem; /* 24px */
+  font-weight: 700;
+}
+
+h3 {
+  font-size: 1.25rem; /* 20px */
+  font-weight: 600;
+}
+
+h4 {
+  font-size: 1rem; /* 16px */
+  font-weight: 600;
+}
+
+p {
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+/* Numbers & Metrics (Pro Feel) */
+.metric-number {
+  font-weight: 700;
+  color: var(--text-primary);
+  font-feature-settings: 'tnum' on, 'lnum' on;
+}
+
+/* ========================================
+   BUTTON SYSTEM
+   ======================================== */
+
+/* Primary Button - Brand Color */
+.btn-primary {
+  background: var(--brand-primary);
+  color: var(--text-primary);
+  border: none;
+  border-radius: var(--radius-pill);
+  padding: 12px 24px;
+  font-weight: 600;
+  min-height: 48px;
+  transition: var(--transition-base);
+}
+
+.btn-primary:hover {
+  transform: translateY(var(--float-distance));
+  box-shadow: var(--float-shadow);
+}
+
+/* Secondary Button - Soft Surface */
+.btn-secondary {
+  background: var(--surface-primary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  padding: 12px 24px;
+  font-weight: 600;
+  min-height: 48px;
+  transition: var(--transition-base);
+}
+
+.btn-secondary:hover {
+  background: var(--bg-base);
+  transform: translateY(var(--float-distance));
+  box-shadow: var(--shadow-card);
+}
+
+/* Tertiary/Ghost Button */
+.btn-tertiary {
+  background: transparent;
+  color: var(--text-primary);
+  border: none;
+  border-radius: var(--radius-pill);
+  padding: 12px 24px;
+  font-weight: 600;
+  min-height: 48px;
+  transition: var(--transition-base);
+}
+
+.btn-tertiary:hover {
+  background: var(--bg-base);
+}
+
+/* Dark Emphasis Button */
+.btn-dark {
+  background: var(--text-primary);
+  color: var(--surface-primary);
+  border: none;
+  border-radius: var(--radius-pill);
+  padding: 12px 24px;
+  font-weight: 600;
+  min-height: 48px;
+  transition: var(--transition-base);
+}
+
+.btn-dark:hover {
+  transform: translateY(var(--float-distance));
+  box-shadow: var(--shadow-modal);
+}
+
+/* ========================================
+   CARD SYSTEM (Soft Pro Cards)
+   ======================================== */
+
+.card {
+  background: var(--surface-primary);
+  border-radius: var(--radius-large);
+  padding: var(--spacing-lg);
+  box-shadow: var(--shadow-card);
+  border: 1px solid var(--border-muted);
+  transition: var(--transition-base);
+}
+
+.card:hover {
+  box-shadow: var(--shadow-float);
+  transform: translateY(var(--float-distance));
+}
+
+/* Card Header */
+.card-header {
+  margin-bottom: var(--spacing-md);
+  padding-bottom: var(--spacing-md);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+/* Muted Inner Zone */
+.card-muted {
+  background: var(--surface-secondary);
+  border-radius: var(--radius-medium);
+  padding: var(--spacing-md);
+}
+
+/* ========================================
+   INPUT / FORM SYSTEM
+   ======================================== */
+
+input, textarea, select {
+  background: var(--surface-primary);
+  border: 1px solid var(--surface-secondary);
+  border-radius: var(--radius-medium);
+  padding: 12px 16px;
+  color: var(--text-primary);
+  font-size: 1rem;
+  transition: var(--transition-base);
+  min-height: 48px;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-tertiary);
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  outline: none;
+  border-color: var(--brand-primary);
+  box-shadow: 0 0 0 3px rgba(255, 148, 148, 0.1);
+}
+
+/* Label */
+label {
+  color: var(--text-secondary);
+  font-weight: 500;
+  font-size: 0.875rem;
+  margin-bottom: var(--spacing-xs);
+  display: block;
+}
+
+/* ========================================
+   CHIPS / PILLS / TABS
+   ======================================== */
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  padding: 8px 16px;
+  border-radius: var(--radius-pill);
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: var(--transition-base);
+  min-height: 40px;
+}
+
+.chip-inactive {
+  background: var(--surface-primary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+}
+
+.chip-active {
+  background: var(--brand-primary);
+  color: var(--text-primary);
+  border: none;
+}
+
+.chip:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-soft);
+}
+
+/* ========================================
+   NAVIGATION
+   ======================================== */
+
+nav {
+  background: var(--surface-primary);
+  border-bottom: 1px solid var(--border-muted);
+}
+
+.nav-item {
+  color: var(--text-tertiary);
+  transition: var(--transition-fast);
+}
+
+.nav-item-active {
+  color: var(--brand-primary);
+  font-weight: 600;
+}
+
+/* ========================================
+   PROGRESS / METRICS
+   ======================================== */
+
+.progress-track {
+  background: var(--track-muted);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  height: 8px;
+}
+
+.progress-fill {
+  background: var(--progress-active);
+  border-radius: var(--radius-pill);
+  height: 100%;
+  transition: width 1s ease-out;
+}
+
+/* Circular Progress */
+.circular-track {
+  stroke: var(--track-muted);
+  stroke-width: 3px;
+}
+
+.circular-fill {
+  stroke: var(--progress-active);
+  stroke-width: 3px;
+  stroke-linecap: round;
+}
+
+/* ========================================
+   MODAL / SHEET / DRAWER
+   ======================================== */
+
+.modal {
+  background: var(--surface-primary);
+  border-radius: var(--radius-xlarge) var(--radius-xlarge) 0 0;
+  padding: var(--spacing-lg);
+  box-shadow: var(--shadow-modal);
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--spacing-lg);
+}
+
+.modal-drag-handle {
+  width: 40px;
+  height: 4px;
+  background: var(--border-subtle);
+  border-radius: var(--radius-pill);
+  margin: 0 auto var(--spacing-md);
+}
+
+/* ========================================
+   GLASSMORPHISM UTILITIES
+   ======================================== */
+
+.glass {
+  background: var(--glass-bg);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  border: 1px solid var(--glass-border);
+}
+
+/* ========================================
+   FLOAT INTERACTION (Global)
+   ======================================== */
+
+.float-on-hover {
+  transition: transform var(--transition-base), box-shadow var(--transition-base);
+}
+
+.float-on-hover:hover {
+  transform: translateY(var(--float-distance));
+  box-shadow: var(--float-shadow);
+}
+
+/* ========================================
+   UTILITY CLASSES
+   ======================================== */
+
+/* Whitespace Utilities */
+.space-y-sm > * + * { margin-top: var(--spacing-sm); }
+.space-y-md > * + * { margin-top: var(--spacing-md); }
+.space-y-lg > * + * { margin-top: var(--spacing-lg); }
+.space-y-xl > * + * { margin-top: var(--spacing-xl); }
+
+/* Shadow Utilities */
+.shadow-soft { box-shadow: var(--shadow-soft); }
+.shadow-card { box-shadow: var(--shadow-card); }
+.shadow-float { box-shadow: var(--shadow-float); }
+.shadow-modal { box-shadow: var(--shadow-modal); }
+
+/* Border Utilities */
+.border-subtle { border: 1px solid var(--border-subtle); }
+.border-muted { border: 1px solid var(--border-muted); }
+
+/* Radius Utilities */
+.rounded-sm { border-radius: var(--radius-small); }
+.rounded-md { border-radius: var(--radius-medium); }
+.rounded-lg { border-radius: var(--radius-large); }
+.rounded-xl { border-radius: var(--radius-xlarge); }
+.rounded-pill { border-radius: var(--radius-pill); }
+
+/* Background Utilities */
+.bg-base { background: var(--bg-base); }
+.bg-surface { background: var(--surface-primary); }
+.bg-surface-secondary { background: var(--surface-secondary); }
+.bg-brand { background: var(--brand-primary); }
+
+/* Text Utilities */
+.text-primary { color: var(--text-primary); }
+.text-secondary { color: var(--text-secondary); }
+.text-tertiary { color: var(--text-tertiary); }
+
+/* ========================================
+   ANIMATIONS
+   ======================================== */
+
+@keyframes pulse-soft {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.8;
+  }
+  50% {
+    transform: scale(1.05);
+    opacity: 1;
+  }
+}
+
+.pulse-soft {
+  animation: pulse-soft 2s ease-in-out infinite;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.fade-in {
+  animation: fade-in 0.5s ease-out;
+}
+
+/* ========================================
+   ACCESSIBILITY
+   ======================================== */
+
+:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ========================================
+   RESPONSIVE ADJUSTMENTS
+   ======================================== */
+
+@media (max-width: 768px) {
+  h1 { font-size: 1.75rem; }
+  h2 { font-size: 1.375rem; }
+  h3 { font-size: 1.125rem; }
+  
+  .card {
+    padding: var(--spacing-md);
+  }
+  
+  /* Ensure touch targets */
+  button,
+  a,
+  .chip {
+    min-height: 48px;
+  }
+}
+
+/* ========================================
+   SMOOTH SCROLL
+   ======================================== */
+
+html {
+  scroll-behavior: smooth;
+}
+
+/* ========================================
+   PRO BEAUTY-TECH AESTHETIC
+   Soft | Warm | Airy | Editorial | High-end
+   ======================================== */

@@ -1,0 +1,13 @@
+giao diện trên đt ( core : iPhone 16 )
+tối ưu lại navigation bar : 5 tính năng ( ngay dưới cùng )  ( home / nhật kí/ chụp ảnh / phân tích / cài đặt ) ( giao diện ngân hàng )
+xóa bớt 1 phần tải ảnh lên ở dưới
+xóa so sánh
+tab màn hính chính : show điểm da ( ô đầu ) -> Routine ( ô thứ 2 ) 
+phần Routine chỉnh sửa lại cho tôi cách trả lời ( thuốc gì, bôi bao nhiêu, như nào, lúc nào )
+nút quản lý sản phẩm ngay dưới routine
+khảo sát AI dưới phần quản lý sản phẩm
+bỏ logo ngôn ngữ thành logo streak, cho phần đổi ngôn ngữ vào setting
+bỏ logo skinsunny bên trái đi, đẩy phần xin chào sarah sang góc bên phải, sửa thành Chào + tên buổi ( sáng / chiều / tối ) Tô Minh 
+phần Pro sửa màu ( phù hợp với tên các gói dịch vụ mình bán), vs lỗi hiển thị đề không bị trùng lặp ( phần quảng cáo các gói và mục thanh toán )
+bấm vào lửa góc thì ra daily streak, bấm vào user sẽ ra các gói đăng kí
+Bỏ phần thống kê hàng tuần 

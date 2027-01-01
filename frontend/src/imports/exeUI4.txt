@@ -1,0 +1,7 @@
+-điều chỉnh cho tôi, ở tất cả các page chính ( Hôm nay, Nhật kí, Sản phẩm , Cài đặt, chụp ảnh ) đều có nút để có thể về được trang chủ ( home page )
+-khi vào các page tính năng trong giao diện, ẩn thanh navigator bar đi
+ở các page con trong page lớn ( ví dụ như /settings/export ) đều có nút để về page lớn đó ( /settings/export có nút để về /settings )
+-điều chỉnh phần Nhật kí cho tôi: Phần lộ trình ( Routine ) sẽ thành 1 page riêng, không nằm trong phần Nhật kí ở Navigator bar nữa. Phần Routine hiển thị ở Home page, khi bấm vào thì sẽ chuyển hướng người dùng sang Routine page. Trong trang Routine page này cũng có nút bấm để quay về trang home page được
+- xóa phần daily streak hiển thị ở phần nội dung cuối cùng trang home page cho tôi. Biểu tượng daily streak ở góc trên bên phải giữ nguyên không xóa, khi bấm vào đó vẫn có thể thấy nội dung daily streak như cũ
+- chỉnh sửa phần hiển thị points ở chỗ daily streak từ 35 pts thành 35 xu ( dùng icon đồng xu vàng)
+

@@ -1,0 +1,25 @@
+xóa đặt lịch chuyên gia, so sánh tiến trình, xóa phân tích da với AI ở home page 
+đẩy điểm da lên trên cùng
+chỉnh sửa lại kích thước, align logo cho phù hợp ( không reverse logo về bản màu xanh )
+bỏ daily streak ở home page
+bỏ hẳn page product/library
+bỏ quản lý sản phẩm ở home page
+đổi tên phân tích ở navigator bar thành sản phẩm
+đổi lại giá phần subscription thành 69 169 349 699
+xóa tính năng ngôn ngữ trong cài đặt ( cả 2 )
+bò hết toàn bộ emoji có tồn tại trong giao diện
+
+
+giữ nguyên tiếng Việt đầy đủ dấu cho tôi
+xóa phần phân tích da với AI ở home page
+phần thông tin cá nhân thêm cho tôi thấy gói đã đăng kí của người dùng
+kiểm tra theme màu của forgot password, photo quality check và sửa lại cho tôi
+check lại kích thước page capture, routine chưa phù hợp với kích thước khi lên bản web
+phần skinmate-analysis viết bằng tiếng Việt cho tôi
+xóa icon hình cái chuông ở góc trên bên phải giúp tôi ( chỉ xóa cái chuông )
+xóa tất cả những gì liên quan đến tính năng expert và comparison advanced 
+kiểm tra lại theme màu ở page product và tất cả tệp con của page product cho tôi, chuyển thành theme màu đang dùng ở home page
+check lại ô ghi nhớ mật khẩu ở page sign up
+ở tab sản phẩm ( phân tích sau khi đổi tên ) ở dưới navigator bar, điều chỉnh cho tôi thành 1 menu quản lý sản phẩm ( show ra sản phẩm hiện có ), sau đó sẽ có 1 nút để ra màn hình ocr 
+Routine sẽ chỉ hiện ở ngoài màn hình chính, khi bấm chi tiết sẽ hiển thị ra phần lộ trình đang có ở phần Nhật ký trong navigator bar
+khi vào tính năng cài đặt ở navigator bar, khi vào các tính năng bên trong như Thông tin cá nhân, Subscription thì sẽ ẩn thanh Navigator bar để có thể thấy trọn vẹn màn hình

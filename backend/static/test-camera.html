@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SkinSunny - Camera Test</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            max-width: 600px;
+            width: 100%;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 10px;
+        }
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 25px;
+            font-size: 14px;
+        }
+        .camera-container {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 4/3;
+            background: #000;
+            border-radius: 15px;
+            overflow: hidden;
+            margin-bottom: 20px;
+        }
+        video, canvas, img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .controls {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 25px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 5px 20px rgba(102,126,234,0.4); }
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #333;
+        }
+        .btn-secondary:hover { background: #e0e0e0; }
+        .btn-danger {
+            background: #ff4757;
+            color: white;
+        }
+        .status {
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            font-size: 14px;
+            display: none;
+        }
+        .status.success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .status.error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        .status.info { background: #d1ecf1; color: #0c5460; border: 1px solid #bee5eb; }
+        .results {
+            display: none;
+        }
+        .result-card {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 10px;
+        }
+        .result-card h3 {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+        }
+        .score-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+        .score-item {
+            background: white;
+            padding: 10px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .score-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #667eea;
+        }
+        .score-label {
+            font-size: 12px;
+            color: #666;
+        }
+        .login-section {
+            margin-bottom: 20px;
+        }
+        input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+        input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📸 SkinSunny Camera Test</h1>
+        <p class="subtitle">Capture your face for AI skin analysis</p>
+
+        <!-- Login Section -->
+        <div class="login-section" id="loginSection">
+            <input type="email" id="email" placeholder="Email" value="demo@skinsunny.app">
+            <input type="password" id="password" placeholder="Password" value="password123">
+            <div class="controls">
+                <button class="btn-primary" onclick="login()">Login</button>
+            </div>
+        </div>
+
+        <!-- Camera Section -->
+        <div class="camera-container hidden" id="cameraContainer">
+            <video id="video" autoplay playsinline></video>
+            <canvas id="canvas" class="hidden"></canvas>
+            <img id="preview" class="hidden" alt="Preview">
+        </div>
+
+        <!-- Controls -->
+        <div class="controls hidden" id="cameraControls">
+            <button class="btn-primary" id="captureBtn" onclick="capture()">📷 Capture</button>
+            <button class="btn-secondary hidden" id="retakeBtn" onclick="retake()">🔄 Retake</button>
+            <button class="btn-primary hidden" id="uploadBtn" onclick="upload()">🚀 Analyze</button>
+        </div>
+
+        <!-- Status -->
+        <div class="status" id="status"></div>
+
+        <!-- Results -->
+        <div class="results" id="results">
+            <div class="result-card">
+                <h3>Overall Score</h3>
+                <div class="score-value" id="overallScore">-</div>
+            </div>
+            <div class="result-card">
+                <h3>Skin Metrics</h3>
+                <div class="score-grid" id="scoreGrid"></div>
+            </div>
+            <div class="result-card">
+                <h3>AI Summary</h3>
+                <p id="aiSummary">-</p>
+            </div>
+            <div class="result-card">
+                <h3>Recommendations</h3>
+                <ul id="recommendations"></ul>
+            </div>
+            <div class="result-card">
+                <h3>Detected Zones</h3>
+                <div id="zones"></div>
+            </div>
+            <div class="result-card" id="heatmapCard" style="display:none">
+                <h3>🔴 Acne Heatmap Overlay</h3>
+                <p style="font-size:12px;color:#666;margin-bottom:8px">Red areas = detected acne regions</p>
+                <img id="heatmapImg" style="width:100%;border-radius:10px" alt="Acne overlay">
+            </div>
+            <div class="result-card">
+                <h3>Model Info</h3>
+                <div id="modelInfo"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8000/api/v1';
+        let token = localStorage.getItem('skinsunny_token');
+        let stream = null;
+        let capturedBlob = null;
+
+        // Auto-login if token exists
+        if (token) {
+            document.getElementById('loginSection').classList.add('hidden');
+            startCamera();
+        }
+
+        async function login() {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            
+            showStatus('Logging in...', 'info');
+            
+            try {
+                const res = await fetch(`${API_BASE}/auth/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+                
+                const data = await res.json();
+                
+                if (res.ok) {
+                    token = data.access_token;
+                    localStorage.setItem('skinsunny_token', token);
+                    document.getElementById('loginSection').classList.add('hidden');
+                    showStatus('Login successful! Starting camera...', 'success');
+                    startCamera();
+                } else {
+                    showStatus(data.detail || 'Login failed', 'error');
+                }
+            } catch (err) {
+                showStatus('Error: ' + err.message, 'error');
+            }
+        }
+
+        async function startCamera() {
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { facingMode: 'user', width: 640, height: 480 } 
+                });
+                const video = document.getElementById('video');
+                video.srcObject = stream;
+                
+                document.getElementById('cameraContainer').classList.remove('hidden');
+                document.getElementById('cameraControls').classList.remove('hidden');
+                document.getElementById('captureBtn').classList.remove('hidden');
+                
+                showStatus('Camera ready! Position your face and click Capture.', 'info');
+            } catch (err) {
+                showStatus('Camera error: ' + err.message, 'error');
+            }
+        }
+
+        function capture() {
+            const video = document.getElementById('video');
+            const canvas = document.getElementById('canvas');
+            const preview = document.getElementById('preview');
+            
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            canvas.getContext('2d').drawImage(video, 0, 0);
+            
+            canvas.toBlob((blob) => {
+                capturedBlob = blob;
+                preview.src = URL.createObjectURL(blob);
+                preview.classList.remove('hidden');
+                video.classList.add('hidden');
+                
+                document.getElementById('captureBtn').classList.add('hidden');
+                document.getElementById('retakeBtn').classList.remove('hidden');
+                document.getElementById('uploadBtn').classList.remove('hidden');
+                
+                showStatus('Photo captured! Click Analyze to process.', 'success');
+            }, 'image/jpeg', 0.9);
+        }
+
+        function retake() {
+            const video = document.getElementById('video');
+            const preview = document.getElementById('preview');
+            
+            video.classList.remove('hidden');
+            preview.classList.add('hidden');
+            
+            document.getElementById('captureBtn').classList.remove('hidden');
+            document.getElementById('retakeBtn').classList.add('hidden');
+            document.getElementById('uploadBtn').classList.add('hidden');
+            
+            capturedBlob = null;
+            showStatus('Camera ready! Position your face and click Capture.', 'info');
+        }
+
+        async function upload() {
+            if (!capturedBlob) return;
+            
+            showStatus('Uploading and analyzing... This may take 10-30 seconds.', 'info');
+            document.getElementById('uploadBtn').disabled = true;
+            
+            try {
+                // Upload image
+                const formData = new FormData();
+                formData.append('file', capturedBlob, 'capture.jpg');
+                
+                const uploadRes = await fetch(`${API_BASE}/captures/upload`, {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${token}` },
+                    body: formData
+                });
+                
+                const uploadData = await uploadRes.json();
+                
+                if (!uploadRes.ok) {
+                    throw new Error(uploadData.detail || 'Upload failed');
+                }
+                
+                // Show quality scores regardless of rejection
+                const qualityInfo = `Quality: Focus=${uploadData.focus_score}, Lighting=${uploadData.lighting_score}, Angle=${uploadData.angle_score}`;
+                
+                // Check if image was rejected by quality check
+                if (uploadData.quality_rejected) {
+                    showStatus(`⚠️ ${uploadData.quality_reason}\n${qualityInfo}`, 'error');
+                    document.getElementById('uploadBtn').disabled = false;
+                    return;
+                }
+                
+                showStatus(`Image uploaded! ${qualityInfo}\nRunning AI analysis...`, 'info');
+                
+                // Trigger analysis
+                const analysisRes = await fetch(`${API_BASE}/captures/${uploadData.id}/analyze`, {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                
+                const analysisData = await analysisRes.json();
+                
+                if (!analysisRes.ok) {
+                    throw new Error(analysisData.detail || 'Analysis failed');
+                }
+                
+                displayResults(analysisData);
+                showStatus('Analysis complete!', 'success');
+                
+            } catch (err) {
+                showStatus('Error: ' + err.message, 'error');
+            } finally {
+                document.getElementById('uploadBtn').disabled = false;
+            }
+        }
+
+        function displayResults(data) {
+            document.getElementById('results').style.display = 'block';
+            document.getElementById('overallScore').textContent = data.overall_score + '/100';
+            
+            // Score grid with color coding
+            const scores = [
+                { label: 'Hydration', value: data.hydration_score },
+                { label: 'Brightness', value: data.brightness_score },
+                { label: 'Texture', value: data.texture_score },
+                { label: 'Pores', value: data.pores_score },
+                { label: 'Acne', value: data.acne_score },
+                { label: 'Dark Spots', value: data.dark_spots_score },
+                { label: 'Wrinkles', value: data.wrinkle_score },
+            ];
+            
+            document.getElementById('scoreGrid').innerHTML = scores.map(s => {
+                let color = '#667eea';
+                if (s.value < 50) color = '#ff4757';
+                else if (s.value < 70) color = '#ffa502';
+                return `
+                <div class="score-item">
+                    <div class="score-value" style="color: ${color}">${s.value}</div>
+                    <div class="score-label">${s.label}</div>
+                </div>
+            `}).join('');
+            
+            // Summary
+            document.getElementById('aiSummary').textContent = data.ai_summary;
+            
+            // Recommendations
+            document.getElementById('recommendations').innerHTML = 
+                data.ai_recommendations.map(r => `<li>${r}</li>`).join('');
+            
+            // Zones with confidence
+            const zones = data.detected_zones || [];
+            document.getElementById('zones').innerHTML = zones.map(z => {
+                let color = '#28a745';
+                if (z.score < 50) color = '#dc3545';
+                else if (z.score < 70) color = '#ffc107';
+                const conf = z.confidence ? ` (${Math.round(z.confidence * 100)}%)` : '';
+                return `
+                <div style="margin-bottom: 8px; padding: 10px; background: white; border-radius: 5px; border-left: 4px solid ${color}">
+                    <strong>${z.zone}</strong>: <span style="color: ${color}; font-weight: bold">${z.score}/100</span> — ${z.issue}${conf}
+                </div>
+            `}).join('');
+            
+            // Model info
+            const modelInfo = document.getElementById('modelInfo');
+            if (modelInfo && data.zone_breakdown && data.zone_breakdown.model_details) {
+                const md = data.zone_breakdown.model_details;
+                modelInfo.innerHTML = `
+                    <div style="font-size: 12px; color: #666; margin-top: 10px;">
+                        Model: ${data.model_version || 'unknown'} | 
+                        Confidence: ${Math.round((data.confidence_score || 0) * 100)}% |
+                        Severity: ${md.acne_severity || 'N/A'}
+                    </div>
+                `;
+            }
+            
+            // Heatmap overlay
+            const heatmapCard = document.getElementById('heatmapCard');
+            const heatmapImg = document.getElementById('heatmapImg');
+            if (data.heatmap_url) {
+                heatmapCard.style.display = 'block';
+                heatmapImg.src = data.heatmap_url;
+            } else {
+                heatmapCard.style.display = 'none';
+            }
+        }
+
+        function showStatus(message, type) {
+            const status = document.getElementById('status');
+            status.textContent = message;
+            status.className = 'status ' + type;
+            status.style.display = 'block';
+        }
+    </script>
+</body>
+</html>

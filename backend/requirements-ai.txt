@@ -1,0 +1,14 @@
+# Optional dependencies for FACE_AI_ENABLED=true.
+# Install these only on machines that run the local image-analysis models.
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.30,<1.0
+opencv-python-headless>=4.9,<5.0
+numpy>=1.26,<2.0
+pillow>=10.0,<11.0
+torch>=2.3,<2.4
+torchvision>=0.18,<0.19
+segmentation-models-pytorch>=0.3,<1.0
+albumentations>=1.4,<3.0
+fastai>=2.7,<2.8
+huggingface-hub>=0.23,<1.0
+transformers>=4.40,<5.0

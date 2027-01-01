@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+var/uploads/
+test_smoke.db
+*.db

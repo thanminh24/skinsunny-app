@@ -1,0 +1,29 @@
+@import 'tailwindcss' source(none);
+@source '../**/*.{js,ts,jsx,tsx}';
+
+@import 'tw-animate-css';
+
+/* Register shadcn/ui color tokens so bg-primary, bg-switch-background, bg-card etc. resolve */
+@theme inline {
+  --color-background: #FFF4F2;
+  --color-foreground: #000000;
+  --color-card: #FFFFFF;
+  --color-card-foreground: #000000;
+  --color-popover: #FFFFFF;
+  --color-popover-foreground: #000000;
+  --color-primary: #000000;
+  --color-primary-foreground: #FFFFFF;
+  --color-secondary: #F1D1D3;
+  --color-secondary-foreground: #000000;
+  --color-muted: #F1D1D3;
+  --color-muted-foreground: rgba(0, 0, 0, 0.45);
+  --color-accent: #FF9494;
+  --color-accent-foreground: #000000;
+  --color-destructive: #d4183d;
+  --color-destructive-foreground: #FFFFFF;
+  --color-border: rgba(0, 0, 0, 0.10);
+  --color-input: #F1D1D3;
+  --color-input-background: #FFF4F2;
+  --color-switch-background: #F1D1D3;
+  --color-ring: #FF9494;
+}

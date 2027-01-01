@@ -1,0 +1,31 @@
+@import './fonts.css';
+/* Bootstrap grid only - no reset/typography to avoid conflicts */
+@import 'bootstrap/dist/css/bootstrap-grid.min.css';
+@import './tailwind.css';
+@import './theme.css';
+
+/* ── Scrollbar hide ── */
+.no-scrollbar::-webkit-scrollbar,
+.scrollbar-hide::-webkit-scrollbar { display: none; }
+.no-scrollbar, .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* ── Desktop background ── */
+@media (min-width: 768px) {
+  body {
+    background: linear-gradient(135deg, #FFFFFF 0%, #FFF4F2 35%, #F1D1D3 70%, #FF9494 100%);
+    background-attachment: fixed;
+    min-height: 100vh;
+  }
+}
+
+/* ── Bootstrap col fixes: reset Bootstrap padding on mobile-first cols ── */
+.bs-col { padding-left: 12px; padding-right: 12px; }
+
+/* ── Bounce animation ── */
+@keyframes bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+/* ── Ensure Bootstrap's box-sizing doesn't conflict ── */
+*, *::before, *::after { box-sizing: border-box; }

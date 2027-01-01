@@ -1,0 +1,69 @@
+# Environment & Secrets (NEVER COMMIT)
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+secrets/
+credentials/
+
+# SQLite dev databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.venv/
+venv/
+ENV/
+env/
+.coverage
+htmlcov/
+
+# Node & Frontend build
+node_modules/
+dist/
+.vite/
+test-results/
+playwright-report/
+blob-report/
+
+# Uploads and model cache (large binary files)
+backend/var/uploads/
+backend/var/model-cache/
+backend/models/*.pth
+backend/models/*.pkl
+backend/models/*.pt
+backend/models/*.bin
+backend/models/*.onnx
+
+# Test artifacts & backups
+*.bak
+*.swp
+*~
+*.log
+logs/
+backend/test_smoke.db
+backend/ai_service/tests/benchmark_results.json
+backend/ai_service/tests/benchmark_summary.txt
+
+# IDE
+.idea/
+.vscode/
+
+# Local agent tooling (not part of the app)
+.claude/
+.agents/
+.codex/
+
+# Local DB backups / seed-op logs (not part of the app, not for git)
+db-ops-backups/
+
+# Stray accidental output file
+/--width
+--full-page

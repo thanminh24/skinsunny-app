@@ -1,0 +1,12 @@
+-sử dụng bootstrap để điều chỉnh tỉ lệ giữa bản xem trên điện thoại và web cho tôi ( base trên điện thoại, điều chỉnh web cho phù hợp)
+-kéo giãn tỉ lệ giao diện khi xem trên web ra cho đỡ trống 2 bên
+-kiểm tra lại màu ở tất cả các page, tất cả phải dùng đúng theme màu của home page ( nhất là các tính năng bên trong setting )
+
+-xóa phần Gặp chuyên gia với tra cứu mỹ phẩm ở home page
+-đẩy điểm da lên làm ô đầu tiên
+-phần đang để là TM ở góc trên bên trái của home page, khi nhấn vào sẽ về trang profile chứ không phải trang subscription
+-ở phần subscriptions, chỉ có gói skin pro, xóa 2 gói starter và elite đi cho tôi
+-xóa hết tất cả icon ở các phần ( ví dụ Hôm nay da bạn thế nào? ✨) hay ở phần login
+phần sign up điều chỉnh cho tôi các vấn đề sau : 
++ đóng khung phần tạo tài khoản vào 1 ô thay vì để nó dán chặt vào nền sau
++ chỉnh sửa phần Miễn trừ trách nhiệm cho tôi : theme màu , icon ở bên trái dòng miễn trừ đổi thành nền đỏ trắng thay vì vàng trắng như bây giờ, chỉnh sửa giới hạn trách nhiệm cho tôi : chỉnh sửa kết quả phân tích AI có thể không chính xác 100% thành việc nếu người dùng không làm theo routine đúng 100% thì bên cung cấp dịch vụ sẽ không chịu trách nhiệm )
