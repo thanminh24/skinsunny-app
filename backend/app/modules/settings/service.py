@@ -8,7 +8,9 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.storage import delete_owner_media
 from app.modules.ai_chat.models import AIChatMessage, AIChatSession
+from app.modules.auth.models import OTPVerification
 from app.modules.billing.service import sync_user_plan_state
 from app.modules.captures.models import SkinAnalysis, SkinCapture
 from app.modules.notifications.models import NotificationLog
@@ -17,6 +19,9 @@ from app.modules.routines.models import Routine, RoutineStepCompletion
 from app.modules.settings.models import UserPreference
 from app.modules.users.models import User
 from app.modules.users.service import ensure_default_preferences
+
+MERGED_FIELDS = ('email_notification_settings',)
+USER_MEDIA_CATEGORIES = ('captures', 'analysis', 'feedback')
 
 
 def get_preferences(db: Session, user: User) -> UserPreference:
@@ -39,6 +44,8 @@ def get_preferences(db: Session, user: User) -> UserPreference:
 def update_preferences(db: Session, user: User, data: dict) -> UserPreference:
     pref = get_preferences(db, user)
     for field, value in data.items():
+        if field in MERGED_FIELDS:
+            value = {**(getattr(pref, field) or {}), **(value or {})}
         setattr(pref, field, value)
     db.add(pref)
     db.commit()
@@ -98,10 +105,15 @@ def request_export_data(
     return now, summary
 
 
-def deactivate_account(db: Session, user: User) -> None:
-    user.is_active = False
-    db.add(user)
+def delete_account(db: Session, user: User) -> None:
+    """Delete a user for good: every row they own, then their files."""
+    user_id = user.id
+    db.query(OTPVerification).filter(
+        OTPVerification.email == user.email
+    ).delete(synchronize_session=False)
+    db.query(User).filter(User.id == user_id).delete(synchronize_session=False)
     db.commit()
+    delete_owner_media(user_id, USER_MEDIA_CATEGORIES)
 
 
 def get_storage_quota(db: Session, user: User) -> dict:

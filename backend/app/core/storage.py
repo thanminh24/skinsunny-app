@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import mimetypes
 import re
+import shutil
 from pathlib import Path
 from uuid import uuid4
 
@@ -76,6 +77,17 @@ async def save_upload(file: UploadFile, category: str, owner_id: str) -> str:
 
     public_path = f'/media/{relative_dir.as_posix()}/{filename}'
     return settings.public_base_url.rstrip('/') + public_path
+
+
+def delete_owner_media(owner_id: str, categories: tuple[str, ...]) -> None:
+    """Delete every stored file of one owner in the given categories."""
+    for category in categories:
+        folder = (
+            Path(settings.upload_dir)
+            / _safe_segment(category)
+            / _safe_segment(owner_id)
+        )
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 def delete_local_media(image_url: str) -> bool:

@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core.storage import delete_owner_media
 from app.modules.captures.analysis_engine import build_analysis_payload
 from app.modules.captures.models import (
     SkinAnalysis,
@@ -13,6 +14,8 @@ from app.modules.captures.models import (
 )
 from app.modules.notifications.service import create_notification
 from app.modules.users.models import User
+
+PHOTO_CATEGORIES = ('captures', 'analysis')
 
 
 def diary_captures_query(db: Session, user: User):
@@ -141,6 +144,7 @@ def analyze_capture(db: Session, user: User, capture_id: str) -> SkinAnalysis:
 
 
 def delete_all_captures(db: Session, user: User) -> int:
+    """Delete all photos of a user: the rows, then the files."""
     capture_ids = [
         r[0]
         for r in db.query(SkinCapture.id)
@@ -148,6 +152,7 @@ def delete_all_captures(db: Session, user: User) -> int:
         .all()
     ]
     if not capture_ids:
+        delete_owner_media(user.id, PHOTO_CATEGORIES)
         return 0
     analysis_ids = [
         r[0]
@@ -168,4 +173,5 @@ def delete_all_captures(db: Session, user: User) -> int:
         .delete(synchronize_session=False)
     )
     db.commit()
+    delete_owner_media(user.id, PHOTO_CATEGORIES)
     return deleted

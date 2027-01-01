@@ -81,6 +81,7 @@ def _generate_ai_tip(answers: dict) -> str | None:
 def submit_survey(db: Session, user: User, answers: dict) -> SurveyResponse:
     week_label = _get_week_label()
     _sync_user_skin_types_from_answers(user, answers)
+    user.onboarding_completed = True
 
     # Rate limit: 1 per user per week
     existing = (
@@ -92,8 +93,8 @@ def submit_survey(db: Session, user: User, answers: dict) -> SurveyResponse:
         .first()
     )
     if existing:
-        existing.answers = answers
-        existing.ai_tip = _generate_ai_tip(answers)
+        existing.answers = {**existing.answers, **answers}
+        existing.ai_tip = _generate_ai_tip(existing.answers)
         db.add_all([existing, user])
         db.commit()
         db.refresh(existing)

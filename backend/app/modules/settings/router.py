@@ -12,7 +12,7 @@ from app.modules.settings.schemas import (
     StorageQuotaResponse,
 )
 from app.modules.settings.service import (
-    deactivate_account,
+    delete_account,
     get_preferences,
     get_storage_quota,
     update_preferences,
@@ -51,9 +51,11 @@ def read_storage_quota(
 
 
 @router.delete('/account', response_model=AccountDeleteResponse)
-def delete_account(
+def remove_account(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> AccountDeleteResponse:
-    deactivate_account(db, current_user)
-    return AccountDeleteResponse(message='Account has been deactivated.')
+    delete_account(db, current_user)
+    return AccountDeleteResponse(
+        message='Account and all its data have been deleted.'
+    )

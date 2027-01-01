@@ -3,9 +3,12 @@ from __future__ import annotations
 import re
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, EmailStr, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 PHONE_PATTERN = re.compile(r'^\+?[0-9][0-9\s().-]{7,18}[0-9]$')
+MIN_AGE = 13
+MAX_AGE = 120
+MIN_NAME_LENGTH = 2
 
 
 def _validate_phone(value: str | None) -> str | None:
@@ -61,15 +64,23 @@ class ProfileSetupRequest(BaseModel):
 
 
 class UserUpdateRequest(BaseModel):
-    full_name: str | None = None
+    full_name: str | None = Field(default=None, max_length=255)
     display_name: str | None = None
     avatar_url: str | None = None
     phone: str | None = None
-    age: int | None = None
+    age: int | None = Field(default=None, ge=MIN_AGE, le=MAX_AGE)
     gender: str | None = None
     skin_type: str | None = None
     skin_types: list[str] | None = None
     skin_concerns: list[str] | None = None
+
+    @field_validator('full_name')
+    @classmethod
+    def validate_full_name(cls, value: str | None) -> str:
+        name = (value or '').strip()
+        if len(name) < MIN_NAME_LENGTH:
+            raise ValueError('Họ và tên phải có ít nhất 2 ký tự')
+        return name
 
     @field_validator('phone')
     @classmethod
