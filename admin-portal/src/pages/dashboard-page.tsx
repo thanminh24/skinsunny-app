@@ -40,13 +40,16 @@ const Stat = ({ label, value, sub }: { label: string; value: string | number; su
 
 // ─── Donut pie ────────────────────────────────────────────────────────────────
 
+// An arc that ends where it starts is not drawn, so a full circle stops just short.
+const FULL_CIRCLE_SHARE = 0.9999;
+
 function PieCard({ title, dist }: { title: string; dist: Record<string, number> }) {
   const total = Object.values(dist ?? {}).reduce((a, b) => a + b, 0);
   const data = Object.entries(dist ?? {}).sort((a, b) => b[1] - a[1]).map(([label, value]) => ({ label, value }));
   const SZ = 180; const cx = SZ / 2; const cy = SZ / 2; const R = SZ * 0.44; const r = SZ * 0.24;
   let angle = -Math.PI / 2;
   const slices = total > 0 ? data.map((d, i) => {
-    const sw = (d.value / total) * 2 * Math.PI;
+    const sw = Math.min(d.value / total, FULL_CIRCLE_SHARE) * 2 * Math.PI;
     const a0 = angle; angle += sw;
     const [c0, s0, c1, s1] = [Math.cos(a0), Math.sin(a0), Math.cos(angle), Math.sin(angle)];
     const lg = sw > Math.PI ? 1 : 0;
