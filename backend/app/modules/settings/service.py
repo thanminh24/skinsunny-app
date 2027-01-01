@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.storage import delete_owner_media
+from app.modules.admin.models import AdminAccessEvent
 from app.modules.ai_chat.models import AIChatMessage, AIChatSession
 from app.modules.auth.models import OTPVerification
 from app.modules.billing.service import sync_user_plan_state
@@ -110,6 +111,9 @@ def delete_account(db: Session, user: User) -> None:
     user_id = user.id
     db.query(OTPVerification).filter(
         OTPVerification.email == user.email
+    ).delete(synchronize_session=False)
+    db.query(AdminAccessEvent).filter(
+        AdminAccessEvent.user_id == user_id
     ).delete(synchronize_session=False)
     db.query(User).filter(User.id == user_id).delete(synchronize_session=False)
     db.commit()

@@ -14,6 +14,7 @@ from app.core.db import SessionLocal
 from app.core.security import create_access_token
 from app.database.init_db import init_db
 from app.main import app
+from app.modules.admin.models import AdminAccessEvent
 from app.modules.captures.models import SkinAnalysis, SkinCapture
 from app.modules.products.models import Product
 from app.modules.routines.models import Routine, RoutineStep
@@ -123,6 +124,7 @@ def test_delete_account_removes_every_trace(client):
         )
         db.commit()
         routine_id = routine.id
+    client.get('/api/v1/users/me', headers=headers)
     response = client.delete('/api/v1/settings/account', headers=headers)
     assert response.status_code == 200
     assert not any(path.exists() for path in files)
@@ -130,6 +132,9 @@ def test_delete_account_removes_every_trace(client):
         assert db.query(User).filter(User.email == email).count() == 0
         for model in (SkinCapture, SkinAnalysis, Routine):
             assert db.query(model).filter_by(user_id=user_id).count() == 0
+        assert (
+            db.query(AdminAccessEvent).filter_by(user_id=user_id).count() == 0
+        )
         assert db.query(Product).filter_by(owner_user_id=user_id).count() == 0
         assert (
             db.query(RoutineStep).filter_by(routine_id=routine_id).count() == 0

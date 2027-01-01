@@ -23,6 +23,10 @@ FAMILY_NAMES = {
     'Benzoyl Peroxide': ('benzoyl peroxide',),
 }
 RULE_FAMILY = {'Glycolic Acid': 'AHA', 'Salicylic Acid': 'BHA'}
+SAME_PRODUCT_TIP = (
+    'Hai thành phần này nằm trong cùng một sản phẩm. '
+    'Nên thử trên vùng da nhỏ trước khi dùng.'
+)
 SEPARATE_TIP = 'Dùng vào các buổi hoặc các tối khác nhau, không dùng cùng lúc.'
 RULE_EFFECT = {
     'never': ('high', 'conflict', 'Không dùng chung trong một routine.'),

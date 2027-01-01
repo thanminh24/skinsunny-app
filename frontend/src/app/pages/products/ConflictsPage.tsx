@@ -50,6 +50,7 @@ const INFO_BOX: React.CSSProperties = {
 function typeLabel(type: string) {
   if (type === "duplicate") return "Trùng hoạt chất";
   if (type === "conflict") return "Xung đột thành phần";
+  if (type === "same_product") return "Trong cùng một sản phẩm";
   if (type === "separation") return "Khuyến nghị tách thời gian";
   return "Cảnh báo";
 }
@@ -72,6 +73,7 @@ function mapApiSeverity(severity: string | null): "danger" | "warning" | "info" 
 
 function mapApiType(conflictType: string | null): string {
   const v = (conflictType ?? "").toLowerCase();
+  if (v === "same_product") return v;
   if (v.includes("duplicate")) return "duplicate";
   if (v.includes("separation") || v.includes("timing") || v.includes("exfoliation")) return "separation";
   return "conflict";
@@ -178,6 +180,8 @@ function Recommendations({ type, severity }: { type: string; severity: string })
   const tips: string[] =
     type === "duplicate"
       ? ["Chọn một sản phẩm từ nhóm này", "Bắt đầu với lựa chọn nhẹ dịu nhất", "Tránh dùng nhiều sản phẩm cùng hoạt chất"]
+      : type === "same_product"
+      ? ["Hai thành phần này nằm trong cùng một sản phẩm", "Thử trên vùng da nhỏ trước khi dùng", "Ngừng dùng nếu da bị rát hoặc đỏ"]
       : type === "conflict"
       ? ["Không dùng các sản phẩm này cùng lúc", "Chọn một hoặc xen kẽ theo ngày", "Tham khảo bác sĩ da liễu nếu không chắc"]
       : ["Dùng một sản phẩm buổi sáng, sản phẩm kia buổi tối", "Đợi ít nhất 30 phút giữa các lần thoa", "Theo dõi da xem có phản ứng gì không"];

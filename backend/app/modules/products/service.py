@@ -6,7 +6,10 @@ from fastapi import HTTPException, status
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
-from app.modules.products.conflict_rules import find_rule_conflicts
+from app.modules.products.conflict_rules import (
+    SAME_PRODUCT_TIP,
+    find_rule_conflicts,
+)
 from app.modules.products.models import (
     Ingredient,
     Product,
@@ -505,14 +508,16 @@ def _conflicts_among(
         .all()
     )
     products = _ingredient_product_map(db, product_ids)
-    return [
-        {
-            **conflict,
-            'products_a': products.get(conflict['ingredient_a'].id, []),
-            'products_b': products.get(conflict['ingredient_b'].id, []),
-        }
-        for conflict in find_rule_conflicts(ingredients)
-    ]
+    conflicts = find_rule_conflicts(ingredients)
+    for conflict in conflicts:
+        in_a = products.get(conflict['ingredient_a'].id, [])
+        in_b = products.get(conflict['ingredient_b'].id, [])
+        conflict.update(products_a=in_a, products_b=in_b)
+        ids = {product['id'] for product in [*in_a, *in_b]}
+        if len(ids) == 1:
+            conflict['conflict_type'] = 'same_product'
+            conflict['alternative_tip'] = SAME_PRODUCT_TIP
+    return conflicts
 
 
 def ingredient_conflicts_for_product(

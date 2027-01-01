@@ -19,7 +19,7 @@ function validationError() {
     statusText: "",
     headers: {},
     config,
-    data: { detail: [{ type: "value_error", loc: ["body"], msg: "E-mail is not valid" }] },
+    data: { detail: [{ type: "value_error", loc: ["body"], msg: "value is not a valid email address: no dot" }] },
   });
 }
 
@@ -34,7 +34,7 @@ describe("pages after a server answer", () => {
     const { container } = render(<MemoryRouter><Toaster /><ForgotPasswordPage /></MemoryRouter>);
     fireEvent.change(container.querySelector("input")!, { target: { value: "a@b" } });
     fireEvent.submit(container.querySelector("form")!);
-    expect(await screen.findByText("E-mail is not valid")).toBeTruthy();
+    expect(await screen.findByText("Email không hợp lệ")).toBeTruthy();
   });
 
   it("sends the feedback form to the server", async () => {

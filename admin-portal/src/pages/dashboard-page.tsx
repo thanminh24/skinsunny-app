@@ -144,7 +144,7 @@ function UxTab({ d }: { d: UxAnalytics }) {
         <PieCard title="Ý định tiếp tục sử dụng" dist={d.return_intention_distribution} />
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(2,1fr)", gap: 14, marginBottom: 22 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(280px,1fr))", gap: 14, marginBottom: 22 }}>
         <PieCard title="Quá trình chụp ảnh & phân tích da" dist={d.analysis_ease_distribution} />
         <PieCard title="Hiểu kết quả phân tích da" dist={d.result_understanding_distribution} />
         <PieCard title="Lộ trình AI có thực tế không" dist={d.routine_usefulness_distribution} />

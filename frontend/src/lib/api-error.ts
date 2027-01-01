@@ -1,5 +1,11 @@
 import axios from "axios";
 
+/** Removes the server library's prefix and translates its e-mail message. */
+function readableMessage(message: string): string {
+  if (message.startsWith("value is not a valid email address")) return "Email không hợp lệ";
+  return message.replace(/^Value error, /, "");
+}
+
 export function getApiErrorMessage(error: unknown, fallback: string): string {
   if (!axios.isAxiosError(error)) return fallback;
   const detail = error.response?.data?.detail;
@@ -8,7 +14,7 @@ export function getApiErrorMessage(error: unknown, fallback: string): string {
   if (Array.isArray(detail)) {
     const messages = detail
       .filter((item): item is Record<string, unknown> => typeof item === "object" && item !== null)
-      .map((item) => (typeof item.msg === "string" ? item.msg : null))
+      .map((item) => (typeof item.msg === "string" ? readableMessage(item.msg) : null))
       .filter(Boolean);
     return messages.length > 0 ? messages.join("; ") : fallback;
   }
