@@ -1,4 +1,5 @@
 """Full-stack PostgreSQL integration tests.
+
 Requires the Docker stack to be running: docker compose up
 Runs against http://localhost:5173 (nginx proxy -> backend -> postgres).
 Skip automatically when stack is not reachable.
@@ -67,7 +68,7 @@ def _headers(token: str) -> dict:
 
 
 def test_register_and_login_via_proxy() -> None:
-    """Register a new user through the nginx proxy and verify JWT is returned."""
+    """Register through the nginx proxy and check a token comes back."""
     reg = _register(UNIQUE_EMAIL)
     assert 'access_token' in reg or reg.get('user_id'), (
         f'unexpected register response: {reg}'
@@ -129,7 +130,7 @@ def test_routine_list_and_active_routine() -> None:
     r = httpx.get(
         f'{BASE}/routines/active', headers=_headers(token), timeout=TIMEOUT
     )
-    # 404 is acceptable (no routine created yet) — just verify it's not a server error
+    # 404 is fine: no routine exists yet.
     assert r.status_code in (200, 404), r.text
 
 
