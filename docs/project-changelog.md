@@ -1,5 +1,22 @@
 # Project Changelog
 
+## 2027-01-01 - Clean-up before publishing
+
+### Fixed
+- Deleting photos or an account now removes the rows and the files.
+- Validation errors are shown as text; before, they blanked the page.
+- Routine ticks stay after a second scan, and streaks count past two days.
+- Ingredient conflicts come from the knowledge base; the table behind them was empty. Ingredients without data are no longer shown as safe.
+- E-mail and notification settings, and the two weekly surveys, no longer overwrite each other.
+- Security headers reach every page.
+
+### Added
+- Feedback messages are stored (`POST /feedback`, migration `0011`).
+- Tests for payments, model calls and the routine table loader.
+
+### Changed
+- The ten longest server functions are split into small ones.
+
 ## 2026-06-28 - Temporary Registration OTP Bypass
 
 ### Added

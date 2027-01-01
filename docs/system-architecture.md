@@ -17,7 +17,7 @@ SkinSunny is an AI-powered skincare companion composed of four primary services 
 
 ## Component Details
 
-### Frontend (port 3000)
+### Frontend (port 5173)
 
 - Vite + React 18 + TypeScript SPA
 - Tailwind CSS 4 and Radix UI components
@@ -110,7 +110,8 @@ backend/app/
 │   ├── billing/            # Subscriptions, PayOS webhooks
 │   ├── captures/           # Face photo uploads and analysis
 │   ├── routines/           # Skincare routines
-│   ├── chat/               # AI chat conversations
+│   ├── ai_chat/            # AI chat conversations
+│   ├── feedback/           # Messages from the feedback form
 │   ├── products/           # Skincare product catalog
 │   ├── notifications/      # User notifications
 │   └── settings/           # User preferences
@@ -123,7 +124,7 @@ backend/app/
 | Layer | Mechanism |
 |-------|-----------|
 | Transport | HTTPS (production), security headers |
-| Auth | JWT (access + refresh tokens), bcrypt password hashing |
+| Auth | JWT access token, PBKDF2 password hashing |
 | Rate limiting | `X-Forwarded-For` client IP, 200 req/min default |
 | Container | Non-root `appuser` (uid 1000) |
 | Migrations | Downgrade blocked in production |
