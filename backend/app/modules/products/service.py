@@ -6,9 +6,9 @@ from fastapi import HTTPException, status
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
+from app.modules.products.conflict_rules import find_rule_conflicts
 from app.modules.products.models import (
     Ingredient,
-    IngredientConflict,
     Product,
     ProductIngredient,
     ProductScanLog,
@@ -481,27 +481,25 @@ def _ingredient_product_map(
     return mapping
 
 
-def _build_conflict_dict(
-    db: Session,
-    item: IngredientConflict,
-    product_map: dict[str, list[dict]] | None = None,
-) -> dict | None:
-    a = db.get(Ingredient, item.ingredient_a_id)
-    b = db.get(Ingredient, item.ingredient_b_id)
-    if not a or not b:
-        return None
-    pm = product_map or {}
-    return {
-        'ingredient_a': a,
-        'ingredient_b': b,
-        'products_a': pm.get(item.ingredient_a_id, []),
-        'products_b': pm.get(item.ingredient_b_id, []),
-        'conflict_type': item.conflict_type,
-        'severity': item.severity,
-        'reason': item.reason,
-        'alternative_tip': item.alternative_tip,
-        'source_reference': item.source_reference,
-    }
+def _conflicts_among(
+    db: Session, ingredient_ids: list[str], product_ids: list[str]
+) -> list[dict]:
+    """Return rule conflicts between ingredients, with their products."""
+    ingredients = (
+        db.query(Ingredient)
+        .filter(Ingredient.id.in_(ingredient_ids))
+        .order_by(Ingredient.name)
+        .all()
+    )
+    products = _ingredient_product_map(db, product_ids)
+    return [
+        {
+            **conflict,
+            'products_a': products.get(conflict['ingredient_a'].id, []),
+            'products_b': products.get(conflict['ingredient_b'].id, []),
+        }
+        for conflict in find_rule_conflicts(ingredients)
+    ]
 
 
 def ingredient_conflicts_for_product(
@@ -514,20 +512,7 @@ def ingredient_conflicts_for_product(
         .filter(ProductIngredient.product_id == product_id)
         .all()
     ]
-    if len(ingredient_ids) < 2:
-        return []
-    rows = (
-        db.query(IngredientConflict)
-        .filter(
-            IngredientConflict.ingredient_a_id.in_(ingredient_ids),
-            IngredientConflict.ingredient_b_id.in_(ingredient_ids),
-        )
-        .all()
-    )
-    product_map = _ingredient_product_map(db, [product_id])
-    return [
-        d for item in rows if (d := _build_conflict_dict(db, item, product_map))
-    ]
+    return _conflicts_among(db, ingredient_ids, [product_id])
 
 
 def user_ingredient_conflicts(db: Session, user: User) -> list[dict]:
@@ -552,20 +537,7 @@ def user_ingredient_conflicts(db: Session, user: User) -> list[dict]:
             .all()
         }
     )
-    if len(ingredient_ids) < 2:
-        return []
-    rows = (
-        db.query(IngredientConflict)
-        .filter(
-            IngredientConflict.ingredient_a_id.in_(ingredient_ids),
-            IngredientConflict.ingredient_b_id.in_(ingredient_ids),
-        )
-        .all()
-    )
-    product_map = _ingredient_product_map(db, product_ids)
-    return [
-        d for item in rows if (d := _build_conflict_dict(db, item, product_map))
-    ]
+    return _conflicts_among(db, ingredient_ids, product_ids)
 
 
 def delete_product(db: Session, user: User, product_id: str) -> None:
