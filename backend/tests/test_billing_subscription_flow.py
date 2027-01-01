@@ -89,9 +89,8 @@ def _signed_webhook_payload(order_code: str, amount: int = 69_000) -> dict:
             'paymentLinkId': 'payos-link-id',
             'code': '00',
             'desc': 'success',
-            'status': 'PAID',
         },
-        'sign': '',
+        'signature': '',
     }
     sorted_pairs = '&'.join(
         f'{k}={"" if v is None else v}'
@@ -100,7 +99,7 @@ def _signed_webhook_payload(order_code: str, amount: int = 69_000) -> dict:
     sig = hmac.new(
         b'test-key', sorted_pairs.encode(), hashlib.sha256
     ).hexdigest()
-    payload['sign'] = sig
+    payload['signature'] = sig
     return payload
 
 

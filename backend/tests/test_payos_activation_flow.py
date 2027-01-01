@@ -90,14 +90,13 @@ def _signed_webhook_payload(order_code: str, amount: int = 69_000) -> dict:
             'code': '00',
             'desc': 'success',
             'counterAccountBankId': None,
-            'status': 'PAID',
         }
     }
     signed = '&'.join(
         f'{k}={"" if v is None else v}'
         for k, v in sorted(payload['data'].items())
     )
-    payload['sign'] = hmac.new(
+    payload['signature'] = hmac.new(
         b'test-key', signed.encode(), hashlib.sha256
     ).hexdigest()
     return payload
@@ -115,7 +114,7 @@ def test_payos_webhook_signature_uses_all_sorted_data_fields(monkeypatch):
     monkeypatch.setattr(settings, 'payos_checksum_key', 'test-key')
     payload = _signed_webhook_payload('123456789')
 
-    assert verify_webhook_signature(payload, payload['sign'])
+    assert verify_webhook_signature(payload, payload['signature'])
     assert not verify_webhook_signature(payload, 'bad-signature')
 
 
@@ -203,3 +202,70 @@ def test_payos_webhook_duplicate_delivery_is_idempotent(
         .count()
         == 1
     )
+
+
+PAYOS_SAMPLE_KEY = (
+    '1a54716c8f0efb2744fb28b6e38b25da7f67a925d98bc1c18bd8faaecadd7675'
+)
+PAYOS_SAMPLE = {
+    'code': '00',
+    'desc': 'success',
+    'success': True,
+    'data': {
+        'orderCode': 123,
+        'amount': 3000,
+        'description': 'VQRIO123',
+        'accountNumber': '12345678',
+        'reference': 'TF230204212323',
+        'transactionDateTime': '2023-02-04 18:25:00',
+        'currency': 'VND',
+        'paymentLinkId': '124c33293c43417ab7879e14c8d9eb18',
+        'code': '00',
+        'desc': 'Thành công',
+        'counterAccountBankId': '',
+        'counterAccountBankName': '',
+        'counterAccountName': '',
+        'counterAccountNumber': '',
+        'virtualAccountName': '',
+        'virtualAccountNumber': '',
+    },
+    'signature': (
+        '412e915d2871504ed31be63c8f62a149a4410d34c4c42affc9006ef9917eaa03'
+    ),
+}
+
+
+@pytest.mark.parametrize('signature_name', ['signature', 'sign'])
+def test_webhook_accepts_the_sample_from_the_payos_docs(
+    monkeypatch, db_session, signature_name
+):
+    message = dict(PAYOS_SAMPLE)
+    message[signature_name] = message.pop('signature')
+    monkeypatch.setattr(settings, 'payos_checksum_key', PAYOS_SAMPLE_KEY)
+    sub = _pending_subscription(db_session, _user(db_session), order_code='123')
+    sub.price_vnd = 3000
+    db_session.commit()
+
+    asyncio.run(post_payos_webhook(_JsonRequest(message), db_session))
+
+    db_session.refresh(sub)
+    assert sub.status == 'active'
+
+
+def test_webhook_ignores_a_failed_payment(monkeypatch, db_session):
+    monkeypatch.setattr(settings, 'payos_checksum_key', 'test-key')
+    sub = _pending_subscription(db_session, _user(db_session))
+    payload = _signed_webhook_payload(sub.payment_method)
+    payload['data']['code'] = '01'
+    signed = '&'.join(
+        f'{key}={"" if value is None else value}'
+        for key, value in sorted(payload['data'].items())
+    )
+    payload['signature'] = hmac.new(
+        b'test-key', signed.encode(), hashlib.sha256
+    ).hexdigest()
+
+    asyncio.run(post_payos_webhook(_JsonRequest(payload), db_session))
+
+    db_session.refresh(sub)
+    assert sub.status == 'pending_payment'

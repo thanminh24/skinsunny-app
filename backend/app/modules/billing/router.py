@@ -25,6 +25,8 @@ from app.modules.billing.service import (
 from app.modules.billing.subscription_manager import create_pending_subscription
 from app.modules.users.models import User
 
+PAYOS_PAID_CODE = '00'
+
 router = APIRouter(prefix='/billing', tags=['billing'])
 logger = logging.getLogger(__name__)
 
@@ -135,19 +137,18 @@ async def post_payos_webhook(
     except Exception:
         raise HTTPException(status_code=400, detail='Invalid JSON body')
 
-    signature = body.get('sign', '')
+    signature = body.get('signature') or body.get('sign', '')
     if not verify_webhook_signature(body, signature):
         logger.warning('PayOS webhook rejected: invalid signature')
         raise HTTPException(status_code=400, detail='Invalid signature')
 
     data = body.get('data', {})
     order_code = str(data.get('orderCode', ''))
-    status_payment = data.get('status')
     payment_code = str(data.get('code', ''))
     amount = data.get('amount', 0)
 
-    # Require BOTH paid status AND success code to activate
-    if status_payment != 'PAID' or payment_code != '00':
+    was_paid = data.get('status', 'PAID') == 'PAID'
+    if payment_code != PAYOS_PAID_CODE or not was_paid:
         return {'success': True}
 
     try:

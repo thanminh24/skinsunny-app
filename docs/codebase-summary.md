@@ -59,7 +59,7 @@ Key behavior:
 
 - `subscriptions/initiate` creates a pending subscription and returns a PayOS checkout URL
 - `subscriptions/verify` rechecks PayOS payment status after checkout return and can activate the subscription
-- `webhooks/payos` verifies webhook signatures (using the `"sign"` field from the PayOS payload) and deduplicates repeated deliveries
+- `webhooks/payos` verifies webhook signatures (field `signature`, or `sign` as in older messages) and deduplicates repeated deliveries
 - `subscriptions/instant-pro` is admin-only and grants Pro access for support workflows
 
 Relevant state is persisted through subscription tables and a PayOS webhook log table.

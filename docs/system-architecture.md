@@ -86,7 +86,7 @@ Frontend ──POST /billing/subscriptions/initiate──> Backend ──PayOS A
 Frontend ──POST /billing/subscriptions/verify───> Backend ──PayOS API──> Payment status
                                                     │
 PayOS ────POST /billing/webhooks/payos──────────> Backend
-                                                    │  verifies signature ("sign" field)
+                                                    │  verifies signature ("signature") 
                                                     │  deduplicates via PayOSWebhookLog
                                                     │  activates subscription
 ```
