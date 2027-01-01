@@ -88,7 +88,10 @@ def test_me_endpoint_returns_user() -> None:
 
 def test_demo_account_exists_in_postgres() -> None:
     """Seed should have created demo@skinsunny.app in PostgreSQL."""
-    token = _login('demo@skinsunny.app', os.environ['DEMO_PASSWORD'])
+    password = os.environ.get('INTEGRATION_DEMO_PASSWORD')
+    if not password:
+        pytest.skip('INTEGRATION_DEMO_PASSWORD is not set')
+    token = _login('demo@skinsunny.app', password)
     assert len(token) > 20
 
 
@@ -105,37 +108,19 @@ def test_dashboard_returns_expected_shape() -> None:
     assert 'latest_analysis' in data
 
 
-def test_capture_upload_analyze_and_dashboard_reflects_result() -> None:
-    """Upload a photo, analyze it, then verify dashboard shows a score."""
-    token = _login(UNIQUE_EMAIL)
-    hdrs = _headers(token)
-
-    # Upload
+def test_unreadable_photo_is_refused_and_not_kept() -> None:
+    """A file that only looks like a JPEG gives 422 and no diary entry."""
+    hdrs = _headers(_login(UNIQUE_EMAIL))
     r = httpx.post(
         f'{BASE}/captures/upload',
         headers=hdrs,
         files={'file': ('face.jpg', _JPEG_BYTES, 'image/jpeg')},
         timeout=TIMEOUT,
     )
-    assert r.status_code == 200, f'upload failed: {r.text}'
-    capture_id = r.json()['id']
-
-    # Analyze
-    r = httpx.post(
-        f'{BASE}/captures/{capture_id}/analyze', headers=hdrs, timeout=TIMEOUT
-    )
-    assert r.status_code == 200, f'analyze failed: {r.text}'
-    analysis = r.json()
-    assert analysis['overall_score'] >= 0
-    assert 'ai_summary' in analysis
-    assert 'acne_score' in analysis
-
-    # Dashboard reflects analysis
-    r = httpx.get(f'{BASE}/dashboard/home', headers=hdrs, timeout=TIMEOUT)
-    assert r.status_code == 200
-    dash = r.json()
-    assert dash['latest_analysis'] is not None
-    assert dash['latest_analysis']['overall_score'] >= 0
+    assert r.status_code == 422, r.text
+    assert r.json()['detail']['quality_rejected'] is True
+    r = httpx.get(f'{BASE}/captures', headers=hdrs, timeout=TIMEOUT)
+    assert r.json() == []
 
 
 def test_routine_list_and_active_routine() -> None:

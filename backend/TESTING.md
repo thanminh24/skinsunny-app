@@ -194,9 +194,10 @@ Sau khi analyze capture:
 ```bash
 curl -X POST http://localhost:8000/api/v1/auth/login \
   -H 'Content-Type: application/json' \
-  -d '{"email":"demo@skinsunny.app","password":"password123"}'
+  -d '{"email":"demo@skinsunny.app","password":"YOUR_DEMO_PASSWORD"}'
 ```
 
+Thay `YOUR_DEMO_PASSWORD` bằng mật khẩu demo đã đặt khi cài đặt.
 Lấy token rồi gọi tiếp:
 
 ```bash
