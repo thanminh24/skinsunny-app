@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import re
+import unicodedata
 
 from app.core.config import settings
 from app.core.llm_client import chat as llm_chat
@@ -343,49 +344,43 @@ def _keyword_fallback(
     return '\n'.join(base), 'routine_card'
 
 
+_CONCERN_WORDS = (
+    ('acne', ('mụn', 'acne', 'đầu đen')),
+    ('dark_spot', ('thâm', 'nám', 'sạm')),
+    ('dry', ('khô', 'bong tróc', 'căng')),
+    ('oil', ('dầu', 'nhờn')),
+    ('irritation', ('kích ứng', 'rát', 'đỏ', 'ngứa')),
+    (
+        'ingredient',
+        ('niacinamide', 'retinol', 'vitamin c', 'bha', 'aha', 'thành phần'),
+    ),
+)
+# Typed without accents, "do", "rat" and "nam" are also common words, so the
+# short ones need a word next to them.
+_CONCERN_WORDS_NO_ACCENT = (
+    ('acne', ('mun', 'acne', 'dau den')),
+    ('dark_spot', ('tham', 'bi nam', 'tri nam', 'da sam', 'sam da')),
+    ('dry', ('da kho', 'bi kho', 'kho da', 'bong troc', 'da cang')),
+    ('oil', ('da dau', 'dau nhon', 'do dau', 'tiet dau', 'nhon')),
+    (
+        'irritation',
+        ('kich ung', 'bi rat', 'nong rat', 'bi do', 'da do', 'man do', 'ngua'),
+    ),
+    (
+        'ingredient',
+        ('niacinamide', 'retinol', 'vitamin c', 'bha', 'aha', 'thanh phan'),
+    ),
+)
+
+
 def _detect_concern(text: str) -> str | None:
-    if any(
-        word in text for word in ('mụn', 'mun', 'acne', 'đầu đen', 'dau den')
-    ):
-        return 'acne'
-    if any(
-        word in text for word in ('thâm', 'tham', 'nám', 'nam', 'sạm', 'sam')
-    ):
-        return 'dark_spot'
-    if any(
-        word in text
-        for word in ('khô', 'kho', 'bong tróc', 'bong troc', 'căng', 'cang')
-    ):
-        return 'dry'
-    if any(word in text for word in ('dầu', 'dau', 'nhờn', 'nhon')):
-        return 'oil'
-    if any(
-        word in text
-        for word in (
-            'kích ứng',
-            'kich ung',
-            'rát',
-            'rat',
-            'đỏ',
-            'do',
-            'ngứa',
-            'ngua',
-        )
-    ):
-        return 'irritation'
-    if any(
-        word in text
-        for word in (
-            'niacinamide',
-            'retinol',
-            'vitamin c',
-            'bha',
-            'aha',
-            'thành phần',
-            'thanh phan',
-        )
-    ):
-        return 'ingredient'
+    """Returns the first skin concern named in a lower-case message."""
+    text = unicodedata.normalize('NFC', text)
+    groups = _CONCERN_WORDS_NO_ACCENT if text.isascii() else _CONCERN_WORDS
+    for concern, words in groups:
+        pattern = '|'.join(re.escape(word) for word in words)
+        if re.search(rf'\b(?:{pattern})\b', text):
+            return concern
     return None
 
 
