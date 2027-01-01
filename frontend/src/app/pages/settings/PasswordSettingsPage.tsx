@@ -6,6 +6,7 @@ import { Label } from "../../components/ui/label";
 import { toast } from "sonner";
 import { BottomNav } from "../../components/BottomNav";
 import { apiClient } from "../../../lib/api-client";
+import { getApiErrorMessage } from "../../../lib/api-error";
 
 export function PasswordSettingsPage() {
   const navigate = useNavigate();
@@ -46,7 +47,7 @@ export function PasswordSettingsPage() {
       toast.success("Đã đổi mật khẩu thành công!");
       setForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
     } catch (e: any) {
-      toast.error(e.response?.data?.detail ?? "Lỗi đổi mật khẩu");
+      toast.error(getApiErrorMessage(e, "Lỗi đổi mật khẩu"));
     } finally {
       setIsLoading(false);
     }

@@ -21,6 +21,7 @@ import { BottomNav, HomeButton } from "../components/BottomNav";
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
 import { apiClient } from "../../lib/api-client";
+import { getApiErrorMessage } from "../../lib/api-error";
 
 type IngredientStatus = "safe" | "irritant" | "allergen" | "overlap" | "active";
 
@@ -193,10 +194,7 @@ export function AnalysisPage() {
       toast.success("Quét thành phần thành công!");
     } catch (err: any) {
       toast.error(
-        err?.response?.data?.message ??
-          err?.response?.data?.detail ??
-          err?.message ??
-          "Lỗi khi quét sản phẩm"
+        getApiErrorMessage(err, err?.message ?? "Lỗi khi quét sản phẩm")
       );
       setScanMode("idle");
     } finally {

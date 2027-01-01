@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
 import { apiClient } from "../../lib/api-client";
+import { getApiErrorMessage } from "../../lib/api-error";
 import type { SurveyResponse } from "../../lib/api-types";
 import { toast } from "sonner";
 import logoImage from "figma:asset/780248e0cae17c661babfbbb5b0b8968d10bd3c4.png";
@@ -331,8 +332,7 @@ export function SurveyPage() {
       setAiAnalysis(data.ai_tip ?? "");
       setSkinSubmitted(true);
     } catch (err: unknown) {
-      const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
-      toast.error(detail ?? "Lỗi gửi khảo sát");
+      toast.error(getApiErrorMessage(err, "Lỗi gửi khảo sát"));
     } finally {
       setSkinSubmitting(false);
     }
@@ -354,13 +354,14 @@ export function SurveyPage() {
   const handleUxSubmit = async () => {
     setUxSubmitting(true);
     try {
-      await apiClient.post("/surveys", { answers: uxAnswers, survey_type: "ux_metrics" });
-    } catch {
-      // Endpoint may not exist yet — proceed to success
+      await apiClient.post("/surveys", { answers: uxAnswers });
+      setUxSubmitted(true);
+      toast.success("Đánh giá của bạn đã được ghi nhận!");
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Chưa gửi được đánh giá. Vui lòng thử lại."));
+    } finally {
+      setUxSubmitting(false);
     }
-    setUxSubmitted(true);
-    setUxSubmitting(false);
-    toast.success("Đánh giá của bạn đã được ghi nhận!");
   };
 
   // ── Feedback handlers ─────────────────────────────────────────────────────
@@ -410,13 +411,22 @@ export function SurveyPage() {
   const handleFeedbackSubmit = async () => {
     if (!fbCategory || !fbText.trim() || fbSubmitting) return;
     setFbSubmitting(true);
-    await new Promise<void>((r) => setTimeout(r, 1200));
-    setFbSubmitting(false);
-    setFabOpen(false);
-    setFbCategory("");
-    setFbText("");
-    setFbImages([]);
-    toast.success("Góp ý của bạn đã được gửi!");
+    const form = new FormData();
+    form.append("category", fbCategory);
+    form.append("message", fbText.trim());
+    fbImages.forEach((image) => form.append("images", image.file));
+    try {
+      await apiClient.post("/feedback", form);
+      setFabOpen(false);
+      setFbCategory("");
+      setFbText("");
+      setFbImages([]);
+      toast.success("Góp ý của bạn đã được gửi!");
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Chưa gửi được góp ý. Vui lòng thử lại."));
+    } finally {
+      setFbSubmitting(false);
+    }
   };
 
   // ─────────────────────────────────────────────────────────────────────────

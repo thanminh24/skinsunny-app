@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { apiClient } from "../../lib/api-client";
+import { getApiErrorMessage } from "../../lib/api-error";
 import logoImage from "figma:asset/780248e0cae17c661babfbbb5b0b8968d10bd3c4.png";
 
 function validatePassword(pw: string): string | null {
@@ -56,8 +57,7 @@ export function ResetPasswordPage() {
       setSuccess(true);
       toast.success("Đặt lại mật khẩu thành công");
     } catch (err: unknown) {
-      const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
-      toast.error(detail ?? "Link không hợp lệ hoặc đã hết hạn");
+      toast.error(getApiErrorMessage(err, "Link không hợp lệ hoặc đã hết hạn"));
     } finally {
       setIsLoading(false);
     }

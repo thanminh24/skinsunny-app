@@ -4,7 +4,7 @@ import { Flame, ChevronRight, Camera, CheckCircle2, Circle, ClipboardList, Spark
 import { BottomNav } from "../components/BottomNav";
 import { useApi } from "../../lib/use-api";
 import { apiClient } from "../../lib/api-client";
-import type { DashboardResponse, RoutineDetailResponse, CaptureResponse } from "../../lib/api-types";
+import type { DashboardResponse, RoutineDetailResponse, CaptureResponse, CaptureWithAnalysisResponse } from "../../lib/api-types";
 
 const DISEASE_NAMES_VI: Record<string, string> = {
   "Face Redness": "Đỏ da",
@@ -147,6 +147,12 @@ export function HomePage() {
   const { data: dashboard } = useApi<DashboardResponse>("/dashboard/home");
   const { data: routineDetail, refetch: refetchRoutine } = useApi<RoutineDetailResponse>("/routines/active");
   const { data: captures } = useApi<CaptureResponse[]>("/captures");
+  const analyzedCaptures = (captures ?? []).filter((c) => c.is_analyzed && !c.quality_rejected);
+  const latestCapture = analyzedCaptures[0];
+  const firstCapture = analyzedCaptures[analyzedCaptures.length - 1];
+  const canCompare = analyzedCaptures.length >= 2;
+  const { data: latestScan } = useApi<CaptureWithAnalysisResponse>(canCompare ? `/captures/${latestCapture.id}/analysis` : null);
+  const { data: firstScan } = useApi<CaptureWithAnalysisResponse>(canCompare ? `/captures/${firstCapture.id}/analysis` : null);
 
   const streakDays = dashboard?.streak_days ?? 0;
   const userName = dashboard?.user?.display_name ?? dashboard?.user?.full_name ?? "bạn";
@@ -785,12 +791,11 @@ export function HomePage() {
               {/* Body */}
               <div className="flex flex-1 flex-col p-4 md:p-6">
                 {isSkinComparisonEnabled && (() => {
-                  const analyzedCaptures = (captures ?? []).filter(c => c.is_analyzed && !c.quality_rejected);
-                  return analyzedCaptures.length >= 2 ? (
+                  return canCompare ? (
                   <div className="flex flex-1 flex-col gap-3 md:gap-4">
                     {/* Before / After images — aspect-[4/3] on mobile for less squish */}
                     <div className="grid grid-cols-2 gap-2 md:gap-3">
-                      {([analyzedCaptures[analyzedCaptures.length - 1], analyzedCaptures[0]] as const).map((cap, i) => (
+                      {([firstCapture, latestCapture] as const).map((cap, i) => (
                         <div key={cap.id}>
                           <div
                             className="aspect-[4/3] overflow-hidden rounded-2xl md:aspect-square md:rounded-3xl"
@@ -816,10 +821,10 @@ export function HomePage() {
                     >
                       <div className="grid grid-cols-2 gap-2">
                         {[
-                          { label: "Mụn", first: null as number | null, latest: null as number | null },
-                          { label: "Độ ẩm", first: null as number | null, latest: null as number | null },
-                          { label: "Kết cấu", first: null as number | null, latest: null as number | null },
-                          { label: "Độ sáng", first: null as number | null, latest: null as number | null },
+                          { label: "Mụn", first: firstScan?.analysis?.acne_score, latest: latestScan?.analysis?.acne_score },
+                          { label: "Độ ẩm", first: firstScan?.analysis?.hydration_score, latest: latestScan?.analysis?.hydration_score },
+                          { label: "Kết cấu", first: firstScan?.analysis?.texture_score, latest: latestScan?.analysis?.texture_score },
+                          { label: "Độ sáng", first: firstScan?.analysis?.brightness_score, latest: latestScan?.analysis?.brightness_score },
                         ].map(({ label, first, latest }) => {
                           const delta = first != null && latest != null ? latest - first : null;
                           return (

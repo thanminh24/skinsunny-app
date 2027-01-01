@@ -5,6 +5,7 @@ import { Switch } from "../../components/ui/switch";
 import { toast } from "sonner";
 import { BottomNav } from "../../components/BottomNav";
 import { apiClient } from "../../../lib/api-client";
+import { getApiErrorMessage } from "../../../lib/api-error";
 import type { PreferenceResponse } from "../../../lib/api-types";
 
 export function NotificationSettingsPage() {
@@ -24,12 +25,28 @@ export function NotificationSettingsPage() {
     apiClient.get<PreferenceResponse>("/settings/preferences")
       .then((r) => {
         const ns = r.data.email_notification_settings;
+        const savedTime = r.data.daily_capture_reminder_time;
+        if (savedTime) {
+          setSettings((prev) => ({ ...prev, reminderTime: savedTime.slice(0, 5) }));
+        }
         if (ns && typeof ns === "object") {
           setSettings((prev) => ({ ...prev, ...(ns as Record<string, unknown>) } as typeof prev));
         }
       })
       .catch(() => {});
   }, []);
+
+  const handleReminderTime = (reminderTime: string) => {
+    if (!reminderTime) return;
+    const previous = settings.reminderTime;
+    setSettings({ ...settings, reminderTime });
+    apiClient.patch("/settings/preferences", { daily_capture_reminder_time: reminderTime })
+      .then(() => toast.success("Đã lưu giờ nhắc nhở"))
+      .catch((e: unknown) => {
+        toast.error(getApiErrorMessage(e, "Lỗi lưu giờ nhắc nhở"));
+        setSettings((prev) => ({ ...prev, reminderTime: previous }));
+      });
+  };
 
   const handleToggle = (key: keyof typeof settings) => {
     const updated = { ...settings, [key]: !settings[key] };
@@ -39,7 +56,7 @@ export function NotificationSettingsPage() {
     apiClient.patch("/settings/preferences", { email_notification_settings: notificationPayload })
       .then(() => toast.success("Đã cập nhật tùy chọn thông báo"))
       .catch((e: any) => {
-        toast.error(e.response?.data?.detail ?? "Lỗi cập nhật thông báo");
+        toast.error(getApiErrorMessage(e, "Lỗi cập nhật thông báo"));
         setSettings(settings); // revert
       });
   };
@@ -84,7 +101,7 @@ export function NotificationSettingsPage() {
             <input
               type="time"
               value={settings.reminderTime}
-              onChange={(e) => setSettings({ ...settings, reminderTime: e.target.value })}
+              onChange={(e) => handleReminderTime(e.target.value)}
               className="w-full py-2.5 px-3 rounded-xl text-sm"
               style={{ border: "1.5px solid #F1D1D3", background: "#FFF4F2", color: "#000" }}
             />

@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { apiClient } from "./api-client";
+import { getApiErrorMessage } from "./api-error";
 
 export function useApi<T>(url: string | null, deps: unknown[] = []) {
   const [data, setData] = useState<T | null>(null);
@@ -12,7 +13,7 @@ export function useApi<T>(url: string | null, deps: unknown[] = []) {
     setError(null);
     apiClient.get<T>(url)
       .then((r) => setData(r.data))
-      .catch((e) => setError(e.response?.data?.detail ?? "Lỗi kết nối"))
+      .catch((e) => setError(getApiErrorMessage(e, "Lỗi kết nối")))
       .finally(() => setLoading(false));
   }, [url, ...deps]);
 

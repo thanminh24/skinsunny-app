@@ -432,7 +432,6 @@ export function SignupPage() {
                   })}
                 </div>
                 <div className="flex items-center gap-5 pt-2">
-                  <BackLink onClick={() => { setStep(1); setShowOtp(false); }}>quay lại</BackLink>
                   <PrimaryButton onClick={() => setStep(3)} disabled={!formData.skinType}>tiếp tục</PrimaryButton>
                 </div>
               </div>

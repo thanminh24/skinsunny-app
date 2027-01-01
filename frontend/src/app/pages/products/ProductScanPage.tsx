@@ -5,6 +5,7 @@ import {
   RotateCcw, Upload, CheckCircle, AlertCircle,
 } from "lucide-react";
 import { apiClient } from "../../../lib/api-client";
+import { getApiErrorMessage } from "../../../lib/api-error";
 import type { ProductOCRResponse, OCRIngredientItem } from "../../../lib/api-types";
 
 type ScanState = "idle" | "ready" | "scanning" | "review" | "saving";
@@ -140,10 +141,7 @@ export function ProductScanPage() {
       });
       setScanState("review");
     } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ??
-        "Không thể đọc nhãn. Thử lại với ảnh rõ hơn.";
-      setError(msg);
+      setError(getApiErrorMessage(err, "Không thể đọc nhãn. Thử lại với ảnh rõ hơn."));
       setScanState("ready");
     }
   };
@@ -166,10 +164,7 @@ export function ProductScanPage() {
       });
       navigate("/products/library");
     } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ??
-        "Không thể lưu sản phẩm. Thử lại.";
-      setError(msg);
+      setError(getApiErrorMessage(err, "Không thể lưu sản phẩm. Thử lại."));
       setScanState("review");
     }
   };

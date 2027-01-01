@@ -488,8 +488,11 @@ export function DailyCapturesPage() {
 
     context.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
     const dataUrl = canvas.toDataURL("image/jpeg", 0.92);
-    const response = await fetch(dataUrl);
-    const blob = await response.blob();
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
+    if (!blob) {
+      openFilePicker();
+      return;
+    }
 
     setCapturedImage(dataUrl);
     setCapturedFile(new File([blob], `capture-${Date.now()}.jpg`, { type: "image/jpeg" }));

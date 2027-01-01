@@ -6,6 +6,7 @@ import { Label } from "../../components/ui/label";
 import { toast } from "sonner";
 import { BottomNav } from "../../components/BottomNav";
 import { apiClient } from "../../../lib/api-client";
+import { getApiErrorMessage } from "../../../lib/api-error";
 import { useAuth } from "../../../contexts/AuthContext";
 
 export function DeleteAccountPage() {
@@ -26,7 +27,7 @@ export function DeleteAccountPage() {
       toast.success("Tài khoản đã được xóa");
       navigate("/");
     } catch (e: any) {
-      toast.error(e.response?.data?.detail ?? "Lỗi xóa tài khoản");
+      toast.error(getApiErrorMessage(e, "Lỗi xóa tài khoản"));
     } finally {
       setIsLoading(false);
     }

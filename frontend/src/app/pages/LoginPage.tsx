@@ -5,6 +5,7 @@ import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { toast } from "sonner";
 import { apiClient } from "../../lib/api-client";
+import { getApiErrorMessage } from "../../lib/api-error";
 import { useAuth } from "../../contexts/AuthContext";
 import type { TokenResponse } from "../../lib/api-types";
 import logoImage from "figma:asset/780248e0cae17c661babfbbb5b0b8968d10bd3c4.png";
@@ -27,12 +28,12 @@ export function LoginPage() {
       toast.success("Chào mừng bạn trở lại!");
       navigate(data.onboarding_required ? "/survey" : "/home");
     } catch (err: unknown) {
-      const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
-      if (detail === "Email not verified yet") {
+      const message = getApiErrorMessage(err, "Thông tin đăng nhập không đúng");
+      if (message === "Email not verified yet") {
         toast.error("Tài khoản chưa xác minh email. Vui lòng nhập OTP.");
         navigate("/verify-otp", { state: { email: formData.email } });
       } else {
-        toast.error(detail ?? "Thông tin đăng nhập không đúng");
+        toast.error(message);
       }
     } finally {
       setIsLoading(false);

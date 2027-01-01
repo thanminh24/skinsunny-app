@@ -1,11 +1,12 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router";
-import { ArrowLeft, Camera, Save } from "lucide-react";
+import { ArrowLeft, Save } from "lucide-react";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import { toast } from "sonner";
 import { apiClient } from "../../../lib/api-client";
+import { getApiErrorMessage } from "../../../lib/api-error";
 import type { UserResponse } from "../../../lib/api-types";
 
 export function ProfileSettingsPage() {
@@ -26,7 +27,7 @@ export function ProfileSettingsPage() {
         setFormData({
           name: u.full_name ?? "",
           email: u.email ?? "",
-          skinType: u.skin_type ?? "",
+          skinType: u.skin_type?.toLowerCase() ?? "",
           age: u.age != null ? String(u.age) : "",
           phone: u.phone ?? "",
         });
@@ -35,18 +36,26 @@ export function ProfileSettingsPage() {
   }, []);
 
   const handleSave = async () => {
+    const age = Number(formData.age);
+    if (formData.name.trim().length < 2) {
+      toast.error("Họ và tên phải có ít nhất 2 ký tự");
+      return;
+    }
+    if (formData.age && (!Number.isInteger(age) || age < 13 || age > 120)) {
+      toast.error("Tuổi phải từ 13 đến 120");
+      return;
+    }
     setIsLoading(true);
     try {
       await apiClient.patch("/users/me", {
-        full_name: formData.name,
-        email: formData.email,
-        skin_type: formData.skinType,
-        age: formData.age ? Number.parseInt(formData.age, 10) : null,
+        full_name: formData.name.trim(),
+        skin_type: formData.skinType || null,
+        age: formData.age ? age : null,
         phone: formData.phone,
       });
       toast.success("Đã cập nhật hồ sơ!");
     } catch (e: any) {
-      toast.error(e.response?.data?.detail ?? "Lỗi cập nhật hồ sơ");
+      toast.error(getApiErrorMessage(e, "Lỗi cập nhật hồ sơ"));
     } finally {
       setIsLoading(false);
     }
@@ -71,13 +80,9 @@ export function ProfileSettingsPage() {
             <div className="w-20 h-20 rounded-2xl flex items-center justify-center text-2xl font-bold" style={{ background: "linear-gradient(135deg, #FF9494, #F1D1D3)" }}>
               {formData.name.split(" ").map((n) => n[0]).join("").slice(0, 3)}
             </div>
-            <button className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full flex items-center justify-center shadow-md" style={{ background: "#FF9494" }}>
-              <Camera className="w-3.5 h-3.5" style={{ color: "#000" }} />
-            </button>
           </div>
           <div>
             <p className="font-bold" style={{ color: "#000" }}>{formData.name}</p>
-            <button className="text-xs font-semibold mt-1" style={{ color: "#FF9494" }}>Đổi ảnh đại diện</button>
           </div>
         </div>
 
@@ -97,6 +102,7 @@ export function ProfileSettingsPage() {
                 id={field.id}
                 type={field.type}
                 value={field.val}
+                readOnly={field.key === "email"}
                 onChange={(e) => setFormData({ ...formData, [field.key]: e.target.value })}
                 className="rounded-xl"
                 style={{ borderColor: "rgba(0,0,0,0.10)", background: "#FFF4F2" }}
@@ -113,11 +119,11 @@ export function ProfileSettingsPage() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="Oily">Da dầu</SelectItem>
-              <SelectItem value="Dry">Da khô</SelectItem>
-              <SelectItem value="Combination">Da hỗn hợp</SelectItem>
-              <SelectItem value="Normal">Da thường</SelectItem>
-              <SelectItem value="Sensitive">Da nhạy cảm</SelectItem>
+              <SelectItem value="oily">Da dầu</SelectItem>
+              <SelectItem value="dry">Da khô</SelectItem>
+              <SelectItem value="combination">Da hỗn hợp</SelectItem>
+              <SelectItem value="normal">Da thường</SelectItem>
+              <SelectItem value="sensitive">Da nhạy cảm</SelectItem>
             </SelectContent>
           </Select>
         </div>

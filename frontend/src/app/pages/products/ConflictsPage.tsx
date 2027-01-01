@@ -399,12 +399,12 @@ export function ConflictsPage() {
                 <CheckCircle className="w-10 h-10" style={{ color: "#22c55e" }} />
               </div>
             </div>
-            <p className="font-black text-xl mb-2" style={{ color: "#000" }}>Tuyệt vời!</p>
+            <p className="font-black text-xl mb-2" style={{ color: "#000" }}>Chưa thấy xung đột đã biết</p>
             <p
               className="text-sm leading-relaxed mb-8 max-w-xs mx-auto"
               style={{ color: "rgba(0,0,0,0.55)" }}
             >
-              Các sản phẩm hiện tại của bạn tương thích với nhau. Tiếp tục duy trì routine hiệu quả!
+              Không có cặp thành phần nào khớp với các quy tắc xung đột mà SkinSunny đang có. Điều này không đảm bảo các sản phẩm hoàn toàn hợp nhau, hãy thử trên vùng da nhỏ trước.
             </p>
             {/* Next-step actions */}
             <div className="flex flex-col sm:flex-row gap-3 justify-center">

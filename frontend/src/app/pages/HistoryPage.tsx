@@ -132,7 +132,7 @@ export function HistoryPage() {
             return (
               <button
                 key={tab.id}
-                onClick={() => { if (!locked) setActiveTab(tab.id); }}
+                onClick={() => setActiveTab(tab.id)}
                 className="px-4 py-2 rounded-full text-sm font-semibold transition-all duration-200 flex-shrink-0 flex items-center gap-1.5"
                 style={{
                   background: activeTab === tab.id ? "#FF9494" : "#FFFFFF",

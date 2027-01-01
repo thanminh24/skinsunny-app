@@ -3,6 +3,7 @@ import { ArrowLeft, Check, Crown, Star, ChevronLeft, ChevronRight } from "lucide
 import { useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { apiClient } from "../../lib/api-client";
+import { getApiErrorMessage } from "../../lib/api-error";
 import { useAuth } from "../../contexts/AuthContext";
 import { InitialAvatar } from "../components/InitialAvatar";
 import logoImage from "figma:asset/780248e0cae17c661babfbbb5b0b8968d10bd3c4.png";
@@ -83,6 +84,11 @@ const CAROUSEL_STYLE = `
   }
 `;
 
+// The message box mounts after this page, so an immediate message is lost.
+function showAfterMount(message: string) {
+  setTimeout(() => toast.error(message), 0);
+}
+
 export function SubscriptionPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -120,7 +126,7 @@ export function SubscriptionPage() {
       status === "canceled" ||
       status === "cancel"
     ) {
-      toast.error("Thanh toán đã bị hủy.");
+      showAfterMount("Thanh toán đã bị hủy.");
       navigate("/subscription", { replace: true });
       return;
     }
@@ -154,7 +160,7 @@ export function SubscriptionPage() {
           navigate("/subscription", { replace: true });
         });
     } else {
-      toast.error("Thanh toán không thành công.");
+      showAfterMount("Thanh toán không thành công.");
       navigate("/subscription", { replace: true });
     }
   }, [navigate, refreshUser, searchParams]);
@@ -178,9 +184,7 @@ export function SubscriptionPage() {
       }
       toast.success("Đã tạo yêu cầu thanh toán Pro");
     } catch (err: unknown) {
-      const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data
-        ?.detail;
-      toast.error(detail ?? "Lỗi tạo thanh toán Pro");
+      toast.error(getApiErrorMessage(err, "Lỗi tạo thanh toán Pro"));
     } finally {
       setPaying(false);
     }

@@ -37,7 +37,7 @@ function safetyLabel(level: string | null | undefined) {
   if (level === "an_toan") return "An toàn";
   if (level === "can_trong") return "Cần thận trọng";
   if (level === "nguy_co") return "Có nguy cơ";
-  return level ?? "—";
+  return "Chưa có dữ liệu";
 }
 
 function safetyStyle(level: string | null | undefined) {
@@ -89,15 +89,54 @@ function TabBar({ activeTab, setActiveTab, conflictCount }: { activeTab: Tab; se
   );
 }
 
+type IngredientItem = ProductDetailResponse["ingredients"][number];
+
+interface IngredientGroupProps {
+  title: string;
+  color: string;
+  background: string;
+  items: IngredientItem[];
+  all: IngredientItem[];
+  isKey: (item: IngredientItem) => boolean;
+  startOpen?: boolean;
+}
+
+function IngredientGroup({ title, color, background, items, all, isKey, startOpen = false }: IngredientGroupProps) {
+  const [open, setOpen] = useState(startOpen);
+  if (items.length === 0) return null;
+  return (
+    <div className="mb-3">
+      <button onClick={() => setOpen((v) => !v)} className="w-full flex items-center justify-between py-2 px-2 rounded-xl mb-1 transition-colors" style={{ background }}>
+        <span className="text-xs font-bold" style={{ color }}>{title} ({items.length})</span>
+        <ChevronRight className="w-3.5 h-3.5 transition-transform duration-200" style={{ color, transform: open ? "rotate(90deg)" : "rotate(0deg)" }} />
+      </button>
+      {open && (
+        <div className="space-y-0.5">
+          {items.map((item, idx) => {
+            const key = isKey(item);
+            return (
+              <div key={item.ingredient.id || idx} className="flex items-center justify-between py-2 px-2 rounded-xl" style={{ background: key ? "rgba(255,148,148,0.07)" : "transparent" }}>
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-xs w-6 text-right flex-shrink-0" style={{ color: "rgba(0,0,0,0.35)" }}>{item.position_in_list ?? (all.indexOf(item) + 1)}.</span>
+                  <span className="text-sm truncate" style={{ fontWeight: key ? 600 : 400, color: key ? "#FF9494" : "rgba(0,0,0,0.70)" }}>{item.ingredient.name}</span>
+                </div>
+                {key && <span className="text-[10px] px-2 py-0.5 rounded-full flex-shrink-0 ml-2 font-semibold" style={{ background: "rgba(255,148,148,0.12)", color: "#be123c", border: "1px solid rgba(255,148,148,0.25)" }}>Hoạt chất</span>}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function ProductDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<Tab>("ingredients");
-  const [favorited, setFavorited] = useState(false);
+  const [favorited, setFavorited] = useState<boolean | null>(null);
   const [favoriteLoading, setFavoriteLoading] = useState(false);
   const [hasViewedConflicts, setHasViewedConflicts] = useState(false);
-  const [cautionExpanded, setCautionExpanded] = useState(true);
-  const [safeExpanded, setSafeExpanded] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   const { data, loading, error } = useApi<ProductDetailResponse>(`/products/${id}`);
@@ -105,11 +144,13 @@ export function ProductDetailPage() {
 
   const product = data?.product;
   const ingredients = data?.ingredients ?? [];
-  const isFav = data?.is_favorite || favorited;
+  const isFav = favorited ?? data?.is_favorite ?? false;
   const conflictCount = conflicts?.length ?? 0;
-  const keyIngredients = ingredients.filter((i) => i.is_key_ingredient || i.ingredient.function_tags?.includes("active"));
+  const isKey = (item: (typeof ingredients)[number]) => item.ingredient.function_tags?.includes("active") ?? false;
+  const keyIngredients = ingredients.filter(isKey);
   const cautionIngredients = ingredients.filter((i) => i.ingredient.safety_level === "can_trong" || i.ingredient.safety_level === "nguy_co");
-  const safeIngredients = ingredients.filter((i) => i.ingredient.safety_level !== "can_trong" && i.ingredient.safety_level !== "nguy_co");
+  const safeIngredients = ingredients.filter((i) => i.ingredient.safety_level === "an_toan");
+  const unratedIngredients = ingredients.filter((i) => !cautionIngredients.includes(i) && !safeIngredients.includes(i));
 
   const handleFavorite = async () => {
     if (!id || favoriteLoading) return;
@@ -117,7 +158,9 @@ export function ProductDetailPage() {
     try {
       if (isFav) { await apiClient.delete(`/products/${id}/favorite`); setFavorited(false); }
       else { await apiClient.post(`/products/${id}/favorite`); setFavorited(true); }
-    } catch { /* ignore */ } finally { setFavoriteLoading(false); }
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Chưa lưu được yêu thích"));
+    } finally { setFavoriteLoading(false); }
   };
 
   const handleDelete = async () => {
@@ -202,7 +245,7 @@ export function ProductDetailPage() {
               </div>
             </div>
             <button onClick={() => navigate("/routine")} className="hidden lg:block w-full py-4 rounded-2xl font-black text-base transition-all active:scale-[0.98] hover:-translate-y-0.5" style={CTA_STYLE}>
-              Thêm vào routine
+              Xem lộ trình của bạn
             </button>
           </div>
 
@@ -258,48 +301,9 @@ export function ProductDetailPage() {
                   <p className="font-black mb-4" style={{ color: "#000" }}>Danh sách đầy đủ ({ingredients.length} thành phần)</p>
                   {ingredients.length === 0 ? <p className="text-sm" style={{ color: "rgba(0,0,0,0.40)" }}>Chưa có dữ liệu thành phần</p> : (
                     <>
-                      {cautionIngredients.length > 0 && (
-                        <div className="mb-3">
-                          <button onClick={() => setCautionExpanded((v) => !v)} className="w-full flex items-center justify-between py-2 px-2 rounded-xl mb-1 transition-colors" style={{ background: "rgba(239,68,68,0.06)" }}>
-                            <span className="text-xs font-bold" style={{ color: "#dc2626" }}>Cần lưu ý ({cautionIngredients.length})</span>
-                            <ChevronRight className="w-3.5 h-3.5 transition-transform duration-200" style={{ color: "#dc2626", transform: cautionExpanded ? "rotate(90deg)" : "rotate(0deg)" }} />
-                          </button>
-                          {cautionExpanded && (
-                            <div className="space-y-0.5">
-                              {cautionIngredients.map((item, idx) => (
-                                <div key={item.ingredient.id || idx} className="flex items-center justify-between py-2 px-2 rounded-xl" style={{ background: item.is_key_ingredient ? "rgba(255,148,148,0.07)" : "transparent" }}>
-                                  <div className="flex items-center gap-2 min-w-0">
-                                    <span className="text-xs w-6 text-right flex-shrink-0" style={{ color: "rgba(0,0,0,0.35)" }}>{item.position_in_list ?? (ingredients.indexOf(item) + 1)}.</span>
-                                    <span className="text-sm truncate" style={{ fontWeight: item.is_key_ingredient ? 600 : 400, color: item.is_key_ingredient ? "#FF9494" : "rgba(0,0,0,0.70)" }}>{item.ingredient.name}</span>
-                                  </div>
-                                  {item.is_key_ingredient && <span className="text-[10px] px-2 py-0.5 rounded-full flex-shrink-0 ml-2 font-semibold" style={{ background: "rgba(255,148,148,0.12)", color: "#be123c", border: "1px solid rgba(255,148,148,0.25)" }}>Hoạt chất</span>}
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                      {safeIngredients.length > 0 && (
-                        <div>
-                          <button onClick={() => setSafeExpanded((v) => !v)} className="w-full flex items-center justify-between py-2 px-2 rounded-xl mb-1 transition-colors" style={{ background: "rgba(34,197,94,0.06)" }}>
-                            <span className="text-xs font-bold" style={{ color: "#15803d" }}>An toàn ({safeIngredients.length})</span>
-                            <ChevronRight className="w-3.5 h-3.5 transition-transform duration-200" style={{ color: "#15803d", transform: safeExpanded ? "rotate(90deg)" : "rotate(0deg)" }} />
-                          </button>
-                          {safeExpanded && (
-                            <div className="space-y-0.5">
-                              {safeIngredients.map((item, idx) => (
-                                <div key={item.ingredient.id || idx} className="flex items-center justify-between py-2 px-2 rounded-xl" style={{ background: item.is_key_ingredient ? "rgba(255,148,148,0.07)" : "transparent" }}>
-                                  <div className="flex items-center gap-2 min-w-0">
-                                    <span className="text-xs w-6 text-right flex-shrink-0" style={{ color: "rgba(0,0,0,0.35)" }}>{item.position_in_list ?? (ingredients.indexOf(item) + 1)}.</span>
-                                    <span className="text-sm truncate" style={{ fontWeight: item.is_key_ingredient ? 600 : 400, color: item.is_key_ingredient ? "#FF9494" : "rgba(0,0,0,0.70)" }}>{item.ingredient.name}</span>
-                                  </div>
-                                  {item.is_key_ingredient && <span className="text-[10px] px-2 py-0.5 rounded-full flex-shrink-0 ml-2 font-semibold" style={{ background: "rgba(255,148,148,0.12)", color: "#be123c", border: "1px solid rgba(255,148,148,0.25)" }}>Hoạt chất</span>}
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      )}
+                      <IngredientGroup title="Cần lưu ý" color="#dc2626" background="rgba(239,68,68,0.06)" items={cautionIngredients} all={ingredients} isKey={isKey} startOpen />
+                      <IngredientGroup title="Chưa có dữ liệu an toàn" color="rgba(0,0,0,0.60)" background="rgba(0,0,0,0.04)" items={unratedIngredients} all={ingredients} isKey={isKey} startOpen />
+                      <IngredientGroup title="An toàn" color="#15803d" background="rgba(34,197,94,0.06)" items={safeIngredients} all={ingredients} isKey={isKey} />
                     </>
                   )}
                 </div>
@@ -323,7 +327,7 @@ export function ProductDetailPage() {
                       <CheckCircle className="w-8 h-8" style={{ color: "#22c55e" }} />
                     </div>
                     <p className="font-black mb-1" style={{ color: "#000" }}>Không phát hiện xung đột</p>
-                    <p className="text-sm" style={{ color: "rgba(0,0,0,0.50)" }}>Các thành phần trong sản phẩm tương thích tốt với nhau!</p>
+                    <p className="text-sm" style={{ color: "rgba(0,0,0,0.50)" }}>Không có cặp thành phần nào khớp với các quy tắc xung đột mà SkinSunny đang có.</p>
                   </div>
                 ) : (
                   conflicts!.map((c, idx) => {
@@ -396,12 +400,12 @@ export function ProductDetailPage() {
                     <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4" style={{ background: "rgba(255,148,148,0.10)" }}>
                       <Sparkles className="w-8 h-8" style={{ color: "#FF9494" }} />
                     </div>
-                    <p className="font-black mb-1" style={{ color: "#000" }}>Thành phần đã tối ưu</p>
-                    <p className="text-sm" style={{ color: "rgba(0,0,0,0.50)" }}>Không có thành phần nào cần cân nhắc thay thế</p>
+                    <p className="font-black mb-1" style={{ color: "#000" }}>Chưa có gợi ý thay thế</p>
+                    <p className="text-sm" style={{ color: "rgba(0,0,0,0.50)" }}>Không có thành phần nào được đánh dấu cần lưu ý trong dữ liệu hiện có</p>
                   </div>
                 )}
                 <button onClick={() => navigate("/routine")} className="lg:hidden w-full py-4 rounded-2xl font-black text-base transition-all active:scale-[0.98]" style={CTA_STYLE}>
-                  Thêm vào routine
+                  Xem lộ trình của bạn
                 </button>
               </div>
             )}

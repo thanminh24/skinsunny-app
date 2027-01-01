@@ -12,6 +12,7 @@ export default defineConfig({
   },
   resolve: {
     alias: {
+      'figma:asset': path.resolve(__dirname, './src/assets'),
       '@': path.resolve(__dirname, './src'),
     },
   },

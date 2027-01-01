@@ -5,6 +5,7 @@ import { Switch } from "../../components/ui/switch";
 import { toast } from "sonner";
 import { BottomNav } from "../../components/BottomNav";
 import { apiClient } from "../../../lib/api-client";
+import { getApiErrorMessage } from "../../../lib/api-error";
 import type { PreferenceResponse } from "../../../lib/api-types";
 
 export function EmailPreferencesPage() {
@@ -85,7 +86,7 @@ export function EmailPreferencesPage() {
               await apiClient.patch("/settings/preferences", { email_notification_settings: prefs });
               toast.success("Đã lưu tùy chọn email!");
             } catch (e: any) {
-              toast.error(e.response?.data?.detail ?? "Lỗi lưu tùy chọn email");
+              toast.error(getApiErrorMessage(e, "Lỗi lưu tùy chọn email"));
             } finally {
               setIsSaving(false);
             }

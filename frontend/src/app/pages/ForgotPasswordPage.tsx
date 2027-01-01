@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router";
 import { ArrowLeft, Mail, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { apiClient } from "../../lib/api-client";
+import { getApiErrorMessage } from "../../lib/api-error";
 import logoImage from "figma:asset/780248e0cae17c661babfbbb5b0b8968d10bd3c4.png";
 
 type ForgotPasswordResponse = { message: string; reset_preview?: string | null };
@@ -23,8 +24,7 @@ export function ForgotPasswordPage() {
       setEmailSent(true);
       toast.success("Đã gửi email đặt lại mật khẩu!");
     } catch (err: unknown) {
-      const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
-      toast.error(detail ?? "Lỗi gửi email");
+      toast.error(getApiErrorMessage(err, "Lỗi gửi email"));
     } finally {
       setIsLoading(false);
     }

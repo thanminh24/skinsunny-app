@@ -6,6 +6,7 @@ import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "../components/ui/input-otp";
 import { apiClient } from "../../lib/api-client";
+import { getApiErrorMessage } from "../../lib/api-error";
 import { useAuth } from "../../contexts/AuthContext";
 import type { RegisterResponse, TokenResponse } from "../../lib/api-types";
 import logoImage from "figma:asset/780248e0cae17c661babfbbb5b0b8968d10bd3c4.png";
@@ -46,8 +47,7 @@ export function VerifyOTPPage() {
       toast.success("Xác minh email thành công");
       navigate(data.onboarding_required ? "/survey" : "/home");
     } catch (err: unknown) {
-      const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
-      toast.error(detail ?? "Mã OTP không hợp lệ hoặc đã hết hạn");
+      toast.error(getApiErrorMessage(err, "Mã OTP không hợp lệ hoặc đã hết hạn"));
     } finally {
       setIsVerifying(false);
     }
@@ -68,8 +68,7 @@ export function VerifyOTPPage() {
       }
       toast.success("Đã gửi lại mã OTP");
     } catch (err: unknown) {
-      const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
-      toast.error(detail ?? "Không thể gửi lại mã OTP");
+      toast.error(getApiErrorMessage(err, "Không thể gửi lại mã OTP"));
     } finally {
       setIsResending(false);
     }
