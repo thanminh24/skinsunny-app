@@ -5,10 +5,18 @@ from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.core.deps import get_current_user
-from app.modules.history.schemas import ChartPointResponse, HistoryComparisonResponse, HistoryTimelineEntry
-from app.modules.history.service import chart, compare, generate_progress_comment, timeline
+from app.modules.history.schemas import (
+    ChartPointResponse,
+    HistoryComparisonResponse,
+    HistoryTimelineEntry,
+)
+from app.modules.history.service import (
+    chart,
+    compare,
+    generate_progress_comment,
+    timeline,
+)
 from app.modules.users.models import User
-
 
 router = APIRouter(prefix='/history', tags=['history'])
 
@@ -30,7 +38,12 @@ def get_compare(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> HistoryComparisonResponse:
-    return compare(db, current_user, left_capture_id=left_capture_id, right_capture_id=right_capture_id)
+    return compare(
+        db,
+        current_user,
+        left_capture_id=left_capture_id,
+        right_capture_id=right_capture_id,
+    )
 
 
 @router.get('/chart', response_model=list[ChartPointResponse])
@@ -48,4 +61,4 @@ def get_ai_comment(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> dict:
-    return {"comment": generate_progress_comment(db, current_user, days)}
+    return {'comment': generate_progress_comment(db, current_user, days)}

@@ -14,7 +14,11 @@ def test_blurry_image_with_face_not_rejected(tmp_path, monkeypatch):
     path = tmp_path / 'blurry.jpg'
     img.save(path)
 
-    monkeypatch.setattr(image_quality_checker, '_detect_faces', lambda gray: [(210, 110, 240, 240)])
+    monkeypatch.setattr(
+        image_quality_checker,
+        '_detect_faces',
+        lambda gray: [(210, 110, 240, 240)],
+    )
 
     result = check_image_quality(str(path))
     assert result.rejected is False
@@ -28,7 +32,11 @@ def test_dark_image_with_face_not_rejected(tmp_path, monkeypatch):
     path = tmp_path / 'dark.jpg'
     img.save(path)
 
-    monkeypatch.setattr(image_quality_checker, '_detect_faces', lambda gray: [(210, 110, 240, 240)])
+    monkeypatch.setattr(
+        image_quality_checker,
+        '_detect_faces',
+        lambda gray: [(210, 110, 240, 240)],
+    )
 
     result = check_image_quality(str(path))
     assert result.rejected is False
@@ -38,7 +46,9 @@ def test_dark_image_with_face_not_rejected(tmp_path, monkeypatch):
 def test_no_face_rejected(tmp_path):
     # Deterministic textured landscape-like image without face geometry.
     y, x = np.indices((480, 640))
-    arr = np.stack([(x % 256), (y % 256), ((x + y) % 256)], axis=-1).astype(np.uint8)
+    arr = np.stack([(x % 256), (y % 256), ((x + y) % 256)], axis=-1).astype(
+        np.uint8
+    )
     img = Image.fromarray(arr)
     path = tmp_path / 'landscape.jpg'
     img.save(path)
@@ -49,7 +59,9 @@ def test_no_face_rejected(tmp_path):
     assert 'khuôn mặt' in (result.rejection_reason or '')
 
 
-def test_non_human_face_like_image_with_haar_face_not_rejected(tmp_path, monkeypatch):
+def test_non_human_face_like_image_with_haar_face_not_rejected(
+    tmp_path, monkeypatch
+):
     arr = np.zeros((480, 640, 3), dtype=np.uint8)
     arr[:, :] = (245, 245, 245)
     # Blue cartoon-like face area that can be forced through Haar bbox detection.
@@ -58,7 +70,11 @@ def test_non_human_face_like_image_with_haar_face_not_rejected(tmp_path, monkeyp
     path = tmp_path / 'cartoon.jpg'
     img.save(path)
 
-    monkeypatch.setattr(image_quality_checker, '_detect_faces', lambda gray: [(210, 110, 240, 240)])
+    monkeypatch.setattr(
+        image_quality_checker,
+        '_detect_faces',
+        lambda gray: [(210, 110, 240, 240)],
+    )
 
     result = check_image_quality(str(path))
 
@@ -66,13 +82,19 @@ def test_non_human_face_like_image_with_haar_face_not_rejected(tmp_path, monkeyp
     assert result.rejected is False
 
 
-def test_profile_or_hidden_eye_face_with_haar_face_not_rejected(tmp_path, monkeypatch):
+def test_profile_or_hidden_eye_face_with_haar_face_not_rejected(
+    tmp_path, monkeypatch
+):
     arr = np.random.randint(120, 190, (480, 640, 3), dtype=np.uint8)
     img = Image.fromarray(arr)
     path = tmp_path / 'profile.jpg'
     img.save(path)
 
-    monkeypatch.setattr(image_quality_checker, '_detect_faces', lambda gray: [(210, 110, 240, 240)])
+    monkeypatch.setattr(
+        image_quality_checker,
+        '_detect_faces',
+        lambda gray: [(210, 110, 240, 240)],
+    )
 
     result = check_image_quality(str(path))
 

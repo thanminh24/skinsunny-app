@@ -11,16 +11,25 @@ from app.modules.users.models import User
 
 
 def _session():
-    engine = create_engine('sqlite:///:memory:', future=True, poolclass=StaticPool, connect_args={'check_same_thread': False})
+    engine = create_engine(
+        'sqlite:///:memory:',
+        future=True,
+        poolclass=StaticPool,
+        connect_args={'check_same_thread': False},
+    )
     Base.metadata.create_all(bind=engine)
-    SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, future=True)
+    SessionLocal = sessionmaker(
+        bind=engine, autoflush=False, autocommit=False, future=True
+    )
     return SessionLocal()
 
 
 def _ingredient_names(db, product_id: str) -> set[str]:
     rows = (
         db.query(Ingredient.name)
-        .join(ProductIngredient, ProductIngredient.ingredient_id == Ingredient.id)
+        .join(
+            ProductIngredient, ProductIngredient.ingredient_id == Ingredient.id
+        )
         .filter(ProductIngredient.product_id == product_id)
         .all()
     )
@@ -64,6 +73,14 @@ def test_same_barcode_enriches_both_users_without_overwriting() -> None:
     assert product_b.id != product_a.id
     assert product_b.owner_user_id == user_b.id
     assert product_b.description == 'Original description from A'
-    assert _ingredient_names(db, product_b.id) == {'Water', 'Glycerin', 'Niacinamide'}
-    assert _ingredient_names(db, product_a.id) == {'Water', 'Glycerin', 'Niacinamide'}
+    assert _ingredient_names(db, product_b.id) == {
+        'Water',
+        'Glycerin',
+        'Niacinamide',
+    }
+    assert _ingredient_names(db, product_a.id) == {
+        'Water',
+        'Glycerin',
+        'Niacinamide',
+    }
     assert product_a.description == 'Original description from A'

@@ -8,7 +8,9 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 class CaptureCreateRequest(BaseModel):
     image_url: str
     thumbnail_url: str | None = None
-    captured_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    captured_at: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc)
+    )
     capture_type: str = 'daily'
     lighting_score: float = Field(ge=0, le=100)
     focus_score: float = Field(ge=0, le=100)
@@ -73,18 +75,18 @@ class AnalysisResponse(BaseModel):
     diseases: list[dict] = []
 
     # MACS composite indices (null for analyses before this feature)
-    barrier_index:     int | None = None
-    glow_index:        int | None = None
-    smoothness_index:  int | None = None
+    barrier_index: int | None = None
+    glow_index: int | None = None
+    smoothness_index: int | None = None
     recovery_capacity: int | None = None
 
     # Derived scores computed from raw model fields
-    oiliness: int = 0   # 100 - pores_score (higher pores = more oily)
-    redness: int = 0    # 100 - brightness_score (lower brightness = more redness)
-    dryness: int = 0    # 100 - hydration_score
+    oiliness: int = 0  # 100 - pores_score (higher pores = more oily)
+    redness: int = 0  # 100 - brightness_score (lower brightness = more redness)
+    dryness: int = 0  # 100 - hydration_score
 
-    @model_validator(mode="after")
-    def _compute_derived(self) -> "AnalysisResponse":
+    @model_validator(mode='after')
+    def _compute_derived(self) -> 'AnalysisResponse':
         self.oiliness = max(0, 100 - self.pores_score)
         self.redness = max(0, 100 - self.brightness_score)
         self.dryness = max(0, 100 - self.hydration_score)

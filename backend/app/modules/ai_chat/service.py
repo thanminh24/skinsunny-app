@@ -9,7 +9,10 @@ from app.modules.ai_chat.chat_engine import generate_reply
 from app.modules.ai_chat.models import AIChatMessage, AIChatSession
 from app.modules.captures.models import SkinAnalysis
 from app.modules.products.service import get_product
-from app.modules.routines.condition_kb import build_condition_context, normalize_condition_code
+from app.modules.routines.condition_kb import (
+    build_condition_context,
+    normalize_condition_code,
+)
 from app.modules.routines.models import Routine, SkinCondition, UserRoutinePlan
 from app.modules.users.models import User
 
@@ -38,9 +41,18 @@ def create_session(db: Session, user: User, data: dict) -> AIChatSession:
 
 
 def get_session(db: Session, user: User, session_id: str) -> AIChatSession:
-    session = db.query(AIChatSession).filter(AIChatSession.id == session_id, AIChatSession.user_id == user.id).first()
+    session = (
+        db.query(AIChatSession)
+        .filter(
+            AIChatSession.id == session_id, AIChatSession.user_id == user.id
+        )
+        .first()
+    )
     if not session:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Chat session not found')
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail='Chat session not found',
+        )
     return session
 
 
@@ -56,7 +68,13 @@ def get_messages(db: Session, session_id: str) -> list[AIChatMessage]:
 _HISTORY_WINDOW = 10  # number of recent turns (user+assistant pairs) to include
 
 
-def send_message(db: Session, user: User, session_id: str, content: str, attachments: list[dict] | None = None) -> tuple[AIChatMessage, AIChatMessage]:
+def send_message(
+    db: Session,
+    user: User,
+    session_id: str,
+    content: str,
+    attachments: list[dict] | None = None,
+) -> tuple[AIChatMessage, AIChatMessage]:
     session = get_session(db, user, session_id)
 
     # Load recent history before adding the new user message
@@ -93,14 +111,22 @@ def send_message(db: Session, user: User, session_id: str, content: str, attachm
         if routine:
             context['routine_name'] = routine.name
 
-    reply_text, message_type = generate_reply(user, content, context, history=history)
+    reply_text, message_type = generate_reply(
+        user, content, context, history=history
+    )
     assistant_message = AIChatMessage(
         session_id=session.id,
         role='assistant',
         content=reply_text,
         message_type=message_type,
         attachments=[],
-        metadata_json={'suggested_questions': ['Routine nào phù hợp?', 'Sản phẩm nào nên tránh?', 'So sánh tiến trình 7 ngày?']},
+        metadata_json={
+            'suggested_questions': [
+                'Routine nào phù hợp?',
+                'Sản phẩm nào nên tránh?',
+                'So sánh tiến trình 7 ngày?',
+            ]
+        },
     )
     session.last_message_at = datetime.now(timezone.utc)
     if session.title == 'SkinSunny AI Session':
@@ -117,7 +143,9 @@ def _build_routine_chat_context(db: Session, user: User) -> dict:
     plan = db.get(UserRoutinePlan, user.id)
     if plan and plan.routine_json:
         context['custom_routine_context'] = plan.routine_json
-        context['top_problems'] = [plan.condition_code] if plan.condition_code else []
+        context['top_problems'] = (
+            [plan.condition_code] if plan.condition_code else []
+        )
         return context
 
     latest_analysis = (
@@ -128,7 +156,9 @@ def _build_routine_chat_context(db: Session, user: User) -> dict:
     )
     condition_code = None
     if latest_analysis and latest_analysis.zone_breakdown:
-        top1 = latest_analysis.zone_breakdown.get('model_details', {}).get('face_condition_top1', {})
+        top1 = latest_analysis.zone_breakdown.get('model_details', {}).get(
+            'face_condition_top1', {}
+        )
         if top1:
             condition_code = normalize_condition_code(next(iter(top1.keys())))
 
@@ -144,6 +174,8 @@ def _build_routine_chat_context(db: Session, user: User) -> dict:
             condition_code = 'OILY_SKIN'
 
     if condition_code and db.get(SkinCondition, condition_code):
-        context['condition_kb_context'] = build_condition_context(db, condition_code)
+        context['condition_kb_context'] = build_condition_context(
+            db, condition_code
+        )
         context['top_problems'] = [condition_code]
     return context

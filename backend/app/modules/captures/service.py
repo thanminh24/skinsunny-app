@@ -6,20 +6,21 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.modules.captures.analysis_engine import build_analysis_payload
-from app.modules.captures.models import SkinAnalysis, SkinCapture, SkinMetricHistory
+from app.modules.captures.models import (
+    SkinAnalysis,
+    SkinCapture,
+    SkinMetricHistory,
+)
 from app.modules.notifications.service import create_notification
 from app.modules.users.models import User
 
 
 def diary_captures_query(db: Session, user: User):
     """Captures eligible for diary, streak, and history views."""
-    return (
-        db.query(SkinCapture)
-        .filter(
-            SkinCapture.user_id == user.id,
-            SkinCapture.quality_rejected == False,  # noqa: E712
-            SkinCapture.is_analyzed == True,
-        )
+    return db.query(SkinCapture).filter(
+        SkinCapture.user_id == user.id,
+        SkinCapture.quality_rejected == False,  # noqa: E712
+        SkinCapture.is_analyzed == True,
     )
 
 
@@ -37,7 +38,9 @@ def create_capture(db: Session, user: User, data: dict) -> SkinCapture:
     return capture
 
 
-def list_captures(db: Session, user: User, limit: int = 30) -> list[SkinCapture]:
+def list_captures(
+    db: Session, user: User, limit: int = 30
+) -> list[SkinCapture]:
     return (
         diary_captures_query(db, user)
         .order_by(SkinCapture.captured_at.desc())
@@ -50,24 +53,34 @@ def get_today_capture(db: Session, user: User) -> SkinCapture | None:
     today = datetime.now(timezone.utc).date()
     captures = list_captures(db, user, limit=10)
     for capture in captures:
-        captured_date = capture.captured_at.date() if capture.captured_at.tzinfo is None else capture.captured_at.astimezone(timezone.utc).date()
+        captured_date = (
+            capture.captured_at.date()
+            if capture.captured_at.tzinfo is None
+            else capture.captured_at.astimezone(timezone.utc).date()
+        )
         if captured_date == today:
             return capture
     return None
 
 
-def get_capture_for_user(db: Session, user: User, capture_id: str) -> SkinCapture:
+def get_capture_for_user(
+    db: Session, user: User, capture_id: str
+) -> SkinCapture:
     capture = (
         db.query(SkinCapture)
         .filter(SkinCapture.id == capture_id, SkinCapture.user_id == user.id)
         .first()
     )
     if not capture:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Capture not found')
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail='Capture not found'
+        )
     return capture
 
 
-def get_analysis_by_capture(db: Session, capture_id: str) -> SkinAnalysis | None:
+def get_analysis_by_capture(
+    db: Session, capture_id: str
+) -> SkinAnalysis | None:
     return (
         db.query(SkinAnalysis)
         .filter(SkinAnalysis.capture_id == capture_id)
@@ -81,7 +94,8 @@ def analyze_capture(db: Session, user: User, capture_id: str) -> SkinAnalysis:
     if capture.quality_rejected:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=capture.quality_reason or 'Ảnh không đạt yêu cầu chất lượng để phân tích.',
+            detail=capture.quality_reason
+            or 'Ảnh không đạt yêu cầu chất lượng để phân tích.',
         )
     existing = get_analysis_by_capture(db, capture.id)
     if existing:
@@ -127,13 +141,31 @@ def analyze_capture(db: Session, user: User, capture_id: str) -> SkinAnalysis:
 
 
 def delete_all_captures(db: Session, user: User) -> int:
-    capture_ids = [r[0] for r in db.query(SkinCapture.id).filter(SkinCapture.user_id == user.id).all()]
+    capture_ids = [
+        r[0]
+        for r in db.query(SkinCapture.id)
+        .filter(SkinCapture.user_id == user.id)
+        .all()
+    ]
     if not capture_ids:
         return 0
-    analysis_ids = [r[0] for r in db.query(SkinAnalysis.id).filter(SkinAnalysis.capture_id.in_(capture_ids)).all()]
+    analysis_ids = [
+        r[0]
+        for r in db.query(SkinAnalysis.id)
+        .filter(SkinAnalysis.capture_id.in_(capture_ids))
+        .all()
+    ]
     if analysis_ids:
-        db.query(SkinMetricHistory).filter(SkinMetricHistory.analysis_id.in_(analysis_ids)).delete(synchronize_session=False)
-        db.query(SkinAnalysis).filter(SkinAnalysis.id.in_(analysis_ids)).delete(synchronize_session=False)
-    deleted = db.query(SkinCapture).filter(SkinCapture.user_id == user.id).delete(synchronize_session=False)
+        db.query(SkinMetricHistory).filter(
+            SkinMetricHistory.analysis_id.in_(analysis_ids)
+        ).delete(synchronize_session=False)
+        db.query(SkinAnalysis).filter(SkinAnalysis.id.in_(analysis_ids)).delete(
+            synchronize_session=False
+        )
+    deleted = (
+        db.query(SkinCapture)
+        .filter(SkinCapture.user_id == user.id)
+        .delete(synchronize_session=False)
+    )
     db.commit()
     return deleted

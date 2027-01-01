@@ -12,23 +12,35 @@ logger = logging.getLogger(__name__)
 # Benchmark decision: keep strict single-pass Haar; synthetic false-positive rate is 0/9.
 
 _FACE_CASCADE_PATHS = [
-    cv2.data.haarcascades + "haarcascade_frontalface_default.xml",
-    cv2.data.haarcascades + "haarcascade_frontalface_alt.xml",
-    cv2.data.haarcascades + "haarcascade_frontalface_alt2.xml",
+    cv2.data.haarcascades + 'haarcascade_frontalface_default.xml',
+    cv2.data.haarcascades + 'haarcascade_frontalface_alt.xml',
+    cv2.data.haarcascades + 'haarcascade_frontalface_alt2.xml',
 ]
-_EYE_CASCADE_PATH = cv2.data.haarcascades + "haarcascade_eye.xml"
+_EYE_CASCADE_PATH = cv2.data.haarcascades + 'haarcascade_eye.xml'
 
 _FACE_CASCADES = [
     cascade
-    for cascade in (cv2.CascadeClassifier(path) for path in _FACE_CASCADE_PATHS if Path(path).exists())
+    for cascade in (
+        cv2.CascadeClassifier(path)
+        for path in _FACE_CASCADE_PATHS
+        if Path(path).exists()
+    )
     if not cascade.empty()
 ]
-_EYE_CASCADE = cv2.CascadeClassifier(_EYE_CASCADE_PATH) if Path(_EYE_CASCADE_PATH).exists() else None
+_EYE_CASCADE = (
+    cv2.CascadeClassifier(_EYE_CASCADE_PATH)
+    if Path(_EYE_CASCADE_PATH).exists()
+    else None
+)
 
 if not _FACE_CASCADES:
-    logger.warning("No Haar cascade face classifiers loaded. Face detection will fail closed.")
+    logger.warning(
+        'No Haar cascade face classifiers loaded. Face detection will fail closed.'
+    )
 if _EYE_CASCADE is None or _EYE_CASCADE.empty():
-    logger.warning("No Haar cascade eye classifier loaded. Eye verification will fail closed.")
+    logger.warning(
+        'No Haar cascade eye classifier loaded. Eye verification will fail closed.'
+    )
 
 
 @dataclass(frozen=True)
@@ -47,7 +59,9 @@ class FaceDetection:
         return (self.x, self.y, self.w, self.h)
 
 
-def _detect_two_haar_eyes(face_gray: np.ndarray) -> tuple[bool, tuple[int, int] | None, tuple[int, int] | None]:
+def _detect_two_haar_eyes(
+    face_gray: np.ndarray,
+) -> tuple[bool, tuple[int, int] | None, tuple[int, int] | None]:
     if _EYE_CASCADE is None or _EYE_CASCADE.empty():
         return False, None, None
 
@@ -68,14 +82,18 @@ def _detect_two_haar_eyes(face_gray: np.ndarray) -> tuple[bool, tuple[int, int] 
         lx, ly, lw, lh = [int(v) for v in left]
         lc_x = lx + lw / 2
         lc_y = ly + lh / 2
-        for right in eyes[i + 1:]:
+        for right in eyes[i + 1 :]:
             rx, ry, rw, rh = [int(v) for v in right]
             rc_x = rx + rw / 2
             rc_y = ry + rh / 2
             horizontal_gap = abs(rc_x - lc_x)
             vertical_gap = abs(rc_y - lc_y)
             size_ratio = min(lw * lh, rw * rh) / max(lw * lh, rw * rh)
-            if horizontal_gap >= w * 0.22 and vertical_gap <= h * 0.18 and size_ratio >= 0.45:
+            if (
+                horizontal_gap >= w * 0.22
+                and vertical_gap <= h * 0.18
+                and size_ratio >= 0.45
+            ):
                 left_center = (int(lc_x), int(lc_y))
                 right_center = (int(rc_x), int(rc_y))
                 return True, left_center, right_center
@@ -94,7 +112,11 @@ def detect_faces_haar(gray: np.ndarray) -> list[tuple[int, int, int, int]]:
         minSize=(40, 40),
         flags=cv2.CASCADE_SCALE_IMAGE,
     )
-    return [tuple(map(int, face)) for face in detected] if len(detected) > 0 else []
+    return (
+        [tuple(map(int, face)) for face in detected]
+        if len(detected) > 0
+        else []
+    )
 
 
 def detect_face_haar(gray: np.ndarray) -> FaceDetection | None:
@@ -103,7 +125,9 @@ def detect_face_haar(gray: np.ndarray) -> FaceDetection | None:
         return None
 
     x, y, w, h = max(faces, key=lambda face: face[2] * face[3])
-    has_two_eyes, left_eye, right_eye = _detect_two_haar_eyes(gray[y:y + h, x:x + w])
+    has_two_eyes, left_eye, right_eye = _detect_two_haar_eyes(
+        gray[y : y + h, x : x + w]
+    )
     return FaceDetection(
         x=x,
         y=y,

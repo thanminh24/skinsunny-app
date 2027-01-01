@@ -22,35 +22,108 @@ Rules:
 
 # Skincare topic clusters for history relevance filtering
 _TOPIC_CLUSTERS: dict[str, frozenset[str]] = {
-    'acne':      frozenset({'mụn', 'acne', 'pimple', 'mun', 'bha', 'salicylic', 'benzoyl', 'đầu đen', 'nhân mụn'}),
-    'dark_spot': frozenset({'thâm', 'nám', 'tham', 'nam', 'dark spot', 'niacinamide', 'kojic', 'sạm', 'hyperpigmentation'}),
-    'dry':       frozenset({'khô', 'kho', 'dry', 'ceramide', 'hyaluronic', 'glycerin', 'bong tróc', 'căng da'}),
-    'oily':      frozenset({'dầu', 'dau', 'nhờn', 'oily', 'sebum', 'clay mask', 'kiểm soát dầu'}),
-    'wrinkle':   frozenset({'nếp nhăn', 'lão hóa', 'retinol', 'retinoid', 'collagen', 'anti-aging', 'peptide'}),
-    'sunscreen': frozenset({'chống nắng', 'spf', 'sunscreen', 'uv', 'kem chống nắng'}),
-    'cleanser':  frozenset({'rửa mặt', 'cleanser', 'tẩy trang', 'foam', 'micellar', 'sữa rửa'}),
-    'ingredient': frozenset({'thành phần', 'ingredient', 'serum', 'toner', 'vitamin c', 'aha', 'pha'}),
-    'routine':   frozenset({'routine', 'bước', 'skincare', 'buổi sáng', 'buổi tối', 'step', 'quy trình'}),
-    'sensitive': frozenset({'kích ứng', 'nhạy cảm', 'sensitive', 'đỏ da', 'rát', 'ngứa', 'dị ứng'}),
+    'acne': frozenset(
+        {
+            'mụn',
+            'acne',
+            'pimple',
+            'mun',
+            'bha',
+            'salicylic',
+            'benzoyl',
+            'đầu đen',
+            'nhân mụn',
+        }
+    ),
+    'dark_spot': frozenset(
+        {
+            'thâm',
+            'nám',
+            'tham',
+            'nam',
+            'dark spot',
+            'niacinamide',
+            'kojic',
+            'sạm',
+            'hyperpigmentation',
+        }
+    ),
+    'dry': frozenset(
+        {
+            'khô',
+            'kho',
+            'dry',
+            'ceramide',
+            'hyaluronic',
+            'glycerin',
+            'bong tróc',
+            'căng da',
+        }
+    ),
+    'oily': frozenset(
+        {'dầu', 'dau', 'nhờn', 'oily', 'sebum', 'clay mask', 'kiểm soát dầu'}
+    ),
+    'wrinkle': frozenset(
+        {
+            'nếp nhăn',
+            'lão hóa',
+            'retinol',
+            'retinoid',
+            'collagen',
+            'anti-aging',
+            'peptide',
+        }
+    ),
+    'sunscreen': frozenset(
+        {'chống nắng', 'spf', 'sunscreen', 'uv', 'kem chống nắng'}
+    ),
+    'cleanser': frozenset(
+        {'rửa mặt', 'cleanser', 'tẩy trang', 'foam', 'micellar', 'sữa rửa'}
+    ),
+    'ingredient': frozenset(
+        {
+            'thành phần',
+            'ingredient',
+            'serum',
+            'toner',
+            'vitamin c',
+            'aha',
+            'pha',
+        }
+    ),
+    'routine': frozenset(
+        {
+            'routine',
+            'bước',
+            'skincare',
+            'buổi sáng',
+            'buổi tối',
+            'step',
+            'quy trình',
+        }
+    ),
+    'sensitive': frozenset(
+        {'kích ứng', 'nhạy cảm', 'sensitive', 'đỏ da', 'rát', 'ngứa', 'dị ứng'}
+    ),
 }
 
 # Regex to detect obviously off-topic technical/non-beauty content
 _OFF_TOPIC_RE = re.compile(
-    r'\bdef \w+\s*\(|\bfunction\s*\w*\s*\(|'       # code functions
-    r'\bimport \w+|\bfrom \w+ import|'               # Python imports
-    r'\bclass \w+:|public\s+static|'                 # class definitions
-    r'\bSELECT\b.+\bFROM\b|\bINSERT INTO\b|'        # SQL
-    r'<html|<div|<body|<script|'                     # HTML
-    r'\bconsole\.log\(|\bprint\(|'                   # debug statements
-    r'#include\s*<|#define\s+\w+|'                   # C/C++
-    r'\bnpm install\b|\bpip install\b|'              # package managers
-    r'\bgit\s+(commit|push|pull|clone)\b',           # git commands
+    r'\bdef \w+\s*\(|\bfunction\s*\w*\s*\(|'  # code functions
+    r'\bimport \w+|\bfrom \w+ import|'  # Python imports
+    r'\bclass \w+:|public\s+static|'  # class definitions
+    r'\bSELECT\b.+\bFROM\b|\bINSERT INTO\b|'  # SQL
+    r'<html|<div|<body|<script|'  # HTML
+    r'\bconsole\.log\(|\bprint\(|'  # debug statements
+    r'#include\s*<|#define\s+\w+|'  # C/C++
+    r'\bnpm install\b|\bpip install\b|'  # package managers
+    r'\bgit\s+(commit|push|pull|clone)\b',  # git commands
     re.IGNORECASE,
 )
 
 _OFF_TOPIC_REPLY = (
-    "Mình chỉ hỗ trợ các câu hỏi về da liễu, skincare và mỹ phẩm. "
-    "Bạn có muốn hỏi về mụn, thâm, dưỡng ẩm, chống nắng hoặc thành phần mỹ phẩm không?",
+    'Mình chỉ hỗ trợ các câu hỏi về da liễu, skincare và mỹ phẩm. '
+    'Bạn có muốn hỏi về mụn, thâm, dưỡng ẩm, chống nắng hoặc thành phần mỹ phẩm không?',
     'routine_card',
 )
 
@@ -63,7 +136,11 @@ def _strip_markdown_bold(text: str) -> str:
 def _extract_topics(text: str) -> set[str]:
     """Return which topic clusters the text touches."""
     lower = text.lower()
-    return {topic for topic, keywords in _TOPIC_CLUSTERS.items() if any(kw in lower for kw in keywords)}
+    return {
+        topic
+        for topic, keywords in _TOPIC_CLUSTERS.items()
+        if any(kw in lower for kw in keywords)
+    }
 
 
 def _filter_relevant_history(message: str, history: list[dict]) -> list[dict]:
@@ -117,8 +194,8 @@ def generate_reply(
     if _is_greeting(message) and not history:
         name = (user.full_name or '').split()[0] or 'bạn'
         return (
-            f"Xin chào {name}! Mình là SkinSunny AI — trợ lý skincare của bạn. "
-            "Bạn muốn hỏi về mụn, dưỡng ẩm, chống nắng, hay vấn đề da nào khác không?",
+            f'Xin chào {name}! Mình là SkinSunny AI — trợ lý skincare của bạn. '
+            'Bạn muốn hỏi về mụn, dưỡng ẩm, chống nắng, hay vấn đề da nào khác không?',
             'routine_card',
         )
 
@@ -128,13 +205,19 @@ def generate_reply(
 
     if settings.openrouter_enabled:
         try:
-            messages: list[dict] = [{'role': 'system', 'content': SYSTEM_PROMPT}]
+            messages: list[dict] = [
+                {'role': 'system', 'content': SYSTEM_PROMPT}
+            ]
             if user_ctx:
-                messages.append({'role': 'system', 'content': f'User context:\n{user_ctx}'})
+                messages.append(
+                    {'role': 'system', 'content': f'User context:\n{user_ctx}'}
+                )
             messages.extend(relevant_history)
             messages.append({'role': 'user', 'content': message})
 
-            reply_text = llm_chat(messages=messages, temperature=0.35, max_tokens=450)
+            reply_text = llm_chat(
+                messages=messages, temperature=0.35, max_tokens=450
+            )
             return _strip_markdown_bold(reply_text), 'routine_card'
         except Exception as exc:
             logger.warning('OpenRouter dermatology chat failed: %s', exc)
@@ -145,17 +228,32 @@ def generate_reply(
 def _is_greeting(text: str) -> bool:
     """Return True if the message is purely a greeting with no skincare content."""
     normalized = text.strip().lower()
-    greetings = ('chào', 'chao', 'hi', 'hello', 'hey', 'xin chào', 'xin chao', 'alo', 'helo')
+    greetings = (
+        'chào',
+        'chao',
+        'hi',
+        'hello',
+        'hey',
+        'xin chào',
+        'xin chao',
+        'alo',
+        'helo',
+    )
     return (
-        any(normalized == g or normalized.startswith(g + ' ') or normalized.startswith(g + '!') for g in greetings)
+        any(
+            normalized == g
+            or normalized.startswith(g + ' ')
+            or normalized.startswith(g + '!')
+            for g in greetings
+        )
         and len(normalized) < 40
     )
 
 
 def _build_user_context(user: User, context: dict) -> str:
     parts = [
-        f"Skin type: {user.skin_type or 'unknown'}",
-        f"Reported concerns: {', '.join(user.skin_concerns or []) or 'none'}",
+        f'Skin type: {user.skin_type or "unknown"}',
+        f'Reported concerns: {", ".join(user.skin_concerns or []) or "none"}',
     ]
     if context.get('custom_routine_context'):
         parts.append('Saved personalized routine:')
@@ -164,79 +262,145 @@ def _build_user_context(user: User, context: dict) -> str:
         parts.append('Relevant skin condition knowledge base:')
         parts.append(str(context['condition_kb_context'])[:5000])
     if context.get('routine_name'):
-        parts.append(f"Current routine: {context['routine_name']}")
+        parts.append(f'Current routine: {context["routine_name"]}')
     if context.get('top_problems'):
-        parts.append(f"Detected concerns: {', '.join(context['top_problems'][:3])}")
+        parts.append(
+            f'Detected concerns: {", ".join(context["top_problems"][:3])}'
+        )
     return '\n'.join(parts)
 
 
-def _keyword_fallback(user: User, message: str, context: dict | None) -> tuple[str, str]:
+def _keyword_fallback(
+    user: User, message: str, context: dict | None
+) -> tuple[str, str]:
     context = context or {}
     skin_type = user.skin_type or 'chưa rõ loại da'
     text = message.lower()
     concern = _detect_concern(text)
-    base = [f"Theo thông tin hiện có, da của bạn là {skin_type}."]
+    base = [f'Theo thông tin hiện có, da của bạn là {skin_type}.']
     if context.get('custom_routine_context'):
-        base.append("- Ưu tiên bám routine cá nhân hóa đang lưu, chỉ tăng tần suất treatment khi da dung nạp tốt.")
+        base.append(
+            '- Ưu tiên bám routine cá nhân hóa đang lưu, chỉ tăng tần suất treatment khi da dung nạp tốt.'
+        )
     if context.get('condition_kb_context'):
-        base.append("- Kho tri thức hiện tại gợi ý làm sạch dịu, dưỡng ẩm phục hồi và chống nắng ban ngày.")
-    if concern == "acne":
-        base.extend([
-            "- Với mụn, hãy giữ routine gọn: sữa rửa mặt dịu, dưỡng ẩm mỏng nhẹ, chống nắng ban ngày.",
-            "- Có thể cân nhắc BHA hoặc benzoyl peroxide tần suất thấp; dùng chậm và theo dõi khô rát.",
-        ])
-    elif concern == "dark_spot":
-        base.extend([
-            "- Với thâm/nám, chống nắng là bước bắt buộc mỗi sáng và nên bôi lại khi ra ngoài.",
-            "- Niacinamide, vitamin C hoặc azelaic acid có thể hỗ trợ đều màu, nhưng nên thêm từng hoạt chất.",
-        ])
-    elif concern == "dry":
-        base.extend([
-            "- Với khô da, giảm tẩy tế bào chết/treatment mạnh trong vài ngày.",
-            "- Tăng dưỡng ẩm có glycerin, HA, ceramide; khóa ẩm buổi tối nếu da bong tróc.",
-        ])
-    elif concern == "oil":
-        base.extend([
-            "- Với da dầu nhờn, tránh rửa mặt quá nhiều vì dễ làm da tiết dầu bù hơn.",
-            "- Ưu tiên gel dưỡng ẩm nhẹ, niacinamide và giấy thấm dầu khi cần.",
-        ])
-    elif concern == "irritation":
-        base.extend([
-            "- Khi kích ứng, tạm dừng acid/retinoid/vitamin C mạnh và quay về routine phục hồi 3–5 ngày.",
-            "- Nếu sưng nóng, đau, mụn mủ nặng hoặc lan nhanh, nên gặp bác sĩ da liễu.",
-        ])
-    elif concern == "ingredient":
-        base.extend([
-            "- Hãy gửi tên thành phần hoặc sản phẩm cụ thể để mình kiểm tra cách kết hợp.",
-            "- Nếu đang dùng treatment mạnh, luôn ưu tiên dưỡng ẩm và SPF buổi sáng.",
-        ])
+        base.append(
+            '- Kho tri thức hiện tại gợi ý làm sạch dịu, dưỡng ẩm phục hồi và chống nắng ban ngày.'
+        )
+    if concern == 'acne':
+        base.extend(
+            [
+                '- Với mụn, hãy giữ routine gọn: sữa rửa mặt dịu, dưỡng ẩm mỏng nhẹ, chống nắng ban ngày.',
+                '- Có thể cân nhắc BHA hoặc benzoyl peroxide tần suất thấp; dùng chậm và theo dõi khô rát.',
+            ]
+        )
+    elif concern == 'dark_spot':
+        base.extend(
+            [
+                '- Với thâm/nám, chống nắng là bước bắt buộc mỗi sáng và nên bôi lại khi ra ngoài.',
+                '- Niacinamide, vitamin C hoặc azelaic acid có thể hỗ trợ đều màu, nhưng nên thêm từng hoạt chất.',
+            ]
+        )
+    elif concern == 'dry':
+        base.extend(
+            [
+                '- Với khô da, giảm tẩy tế bào chết/treatment mạnh trong vài ngày.',
+                '- Tăng dưỡng ẩm có glycerin, HA, ceramide; khóa ẩm buổi tối nếu da bong tróc.',
+            ]
+        )
+    elif concern == 'oil':
+        base.extend(
+            [
+                '- Với da dầu nhờn, tránh rửa mặt quá nhiều vì dễ làm da tiết dầu bù hơn.',
+                '- Ưu tiên gel dưỡng ẩm nhẹ, niacinamide và giấy thấm dầu khi cần.',
+            ]
+        )
+    elif concern == 'irritation':
+        base.extend(
+            [
+                '- Khi kích ứng, tạm dừng acid/retinoid/vitamin C mạnh và quay về routine phục hồi 3–5 ngày.',
+                '- Nếu sưng nóng, đau, mụn mủ nặng hoặc lan nhanh, nên gặp bác sĩ da liễu.',
+            ]
+        )
+    elif concern == 'ingredient':
+        base.extend(
+            [
+                '- Hãy gửi tên thành phần hoặc sản phẩm cụ thể để mình kiểm tra cách kết hợp.',
+                '- Nếu đang dùng treatment mạnh, luôn ưu tiên dưỡng ẩm và SPF buổi sáng.',
+            ]
+        )
     elif _is_skincare_related(text):
-        base.extend([
-            "- Nên thay đổi routine từng bước một để biết da phản ứng với sản phẩm nào.",
-            "- Nếu có treatment mới, thử 2–3 lần/tuần trước khi tăng tần suất.",
-        ])
+        base.extend(
+            [
+                '- Nên thay đổi routine từng bước một để biết da phản ứng với sản phẩm nào.',
+                '- Nếu có treatment mới, thử 2–3 lần/tuần trước khi tăng tần suất.',
+            ]
+        )
     else:
         return _OFF_TOPIC_REPLY
-    base.append("- Nếu triệu chứng nặng, kéo dài hoặc có dấu hiệu nhiễm trùng, nên thăm khám da liễu.")
-    return "\n".join(base), 'routine_card'
+    base.append(
+        '- Nếu triệu chứng nặng, kéo dài hoặc có dấu hiệu nhiễm trùng, nên thăm khám da liễu.'
+    )
+    return '\n'.join(base), 'routine_card'
 
 
 def _detect_concern(text: str) -> str | None:
-    if any(word in text for word in ("mụn", "mun", "acne", "đầu đen", "dau den")):
-        return "acne"
-    if any(word in text for word in ("thâm", "tham", "nám", "nam", "sạm", "sam")):
-        return "dark_spot"
-    if any(word in text for word in ("khô", "kho", "bong tróc", "bong troc", "căng", "cang")):
-        return "dry"
-    if any(word in text for word in ("dầu", "dau", "nhờn", "nhon")):
-        return "oil"
-    if any(word in text for word in ("kích ứng", "kich ung", "rát", "rat", "đỏ", "do", "ngứa", "ngua")):
-        return "irritation"
-    if any(word in text for word in ("niacinamide", "retinol", "vitamin c", "bha", "aha", "thành phần", "thanh phan")):
-        return "ingredient"
+    if any(
+        word in text for word in ('mụn', 'mun', 'acne', 'đầu đen', 'dau den')
+    ):
+        return 'acne'
+    if any(
+        word in text for word in ('thâm', 'tham', 'nám', 'nam', 'sạm', 'sam')
+    ):
+        return 'dark_spot'
+    if any(
+        word in text
+        for word in ('khô', 'kho', 'bong tróc', 'bong troc', 'căng', 'cang')
+    ):
+        return 'dry'
+    if any(word in text for word in ('dầu', 'dau', 'nhờn', 'nhon')):
+        return 'oil'
+    if any(
+        word in text
+        for word in (
+            'kích ứng',
+            'kich ung',
+            'rát',
+            'rat',
+            'đỏ',
+            'do',
+            'ngứa',
+            'ngua',
+        )
+    ):
+        return 'irritation'
+    if any(
+        word in text
+        for word in (
+            'niacinamide',
+            'retinol',
+            'vitamin c',
+            'bha',
+            'aha',
+            'thành phần',
+            'thanh phan',
+        )
+    ):
+        return 'ingredient'
     return None
 
 
 def _is_skincare_related(text: str) -> bool:
-    keywords = ("da", "skincare", "routine", "kem", "serum", "sua rua mat", "sữa rửa mặt", "chong nang", "chống nắng", "duong am", "dưỡng ẩm")
+    keywords = (
+        'da',
+        'skincare',
+        'routine',
+        'kem',
+        'serum',
+        'sua rua mat',
+        'sữa rửa mặt',
+        'chong nang',
+        'chống nắng',
+        'duong am',
+        'dưỡng ẩm',
+    )
     return any(keyword in text for keyword in keywords)

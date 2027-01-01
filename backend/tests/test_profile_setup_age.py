@@ -11,9 +11,16 @@ from app.modules.users.service import complete_profile_setup
 
 
 def _session():
-    engine = create_engine('sqlite:///:memory:', future=True, poolclass=StaticPool, connect_args={'check_same_thread': False})
+    engine = create_engine(
+        'sqlite:///:memory:',
+        future=True,
+        poolclass=StaticPool,
+        connect_args={'check_same_thread': False},
+    )
     Base.metadata.create_all(bind=engine)
-    SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, future=True)
+    SessionLocal = sessionmaker(
+        bind=engine, autoflush=False, autocommit=False, future=True
+    )
     return SessionLocal()
 
 

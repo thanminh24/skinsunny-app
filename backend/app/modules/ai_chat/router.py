@@ -13,9 +13,14 @@ from app.modules.ai_chat.schemas import (
     ChatSessionDetailResponse,
     ChatSessionResponse,
 )
-from app.modules.ai_chat.service import create_session, get_messages, get_session, list_sessions, send_message
+from app.modules.ai_chat.service import (
+    create_session,
+    get_messages,
+    get_session,
+    list_sessions,
+    send_message,
+)
 from app.modules.users.models import User
-
 
 router = APIRouter(prefix='/chat', tags=['ai-chat'])
 
@@ -34,7 +39,9 @@ def post_chat_session(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> ChatSessionResponse:
-    return create_session(db, current_user, payload.model_dump(exclude_none=True))
+    return create_session(
+        db, current_user, payload.model_dump(exclude_none=True)
+    )
 
 
 @router.get('/sessions/{session_id}', response_model=ChatSessionDetailResponse)
@@ -48,7 +55,9 @@ def read_chat_session(
     return ChatSessionDetailResponse(session=session, messages=messages)
 
 
-@router.post('/sessions/{session_id}/messages', response_model=list[ChatMessageResponse])
+@router.post(
+    '/sessions/{session_id}/messages', response_model=list[ChatMessageResponse]
+)
 @limiter.limit('20/minute')
 def post_chat_message(
     request: Request,
@@ -57,5 +66,7 @@ def post_chat_message(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[ChatMessageResponse]:
-    user_message, assistant_message = send_message(db, current_user, session_id, payload.content, payload.attachments)
+    user_message, assistant_message = send_message(
+        db, current_user, session_id, payload.content, payload.attachments
+    )
     return [user_message, assistant_message]

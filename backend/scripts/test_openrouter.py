@@ -6,10 +6,10 @@ Usage:
     python scripts/test_openrouter.py --chat "Hello, what skincare do you recommend for oily skin?"
 """
 
+import argparse
+import json
 import os
 import sys
-import json
-import argparse
 from pathlib import Path
 
 # Load .env manually (no python-dotenv needed)
@@ -39,7 +39,9 @@ def check_config():
     """Validate API key is set."""
     if not API_KEY or 'your-key-here' in API_KEY:
         print('❌ OPENROUTER_API_KEY not set in .env')
-        print('   Edit backend/.env and replace "sk-or-v1-your-key-here" with your real key')
+        print(
+            '   Edit backend/.env and replace "sk-or-v1-your-key-here" with your real key'
+        )
         sys.exit(1)
     print(f'✅ API key loaded: {API_KEY[:15]}...')
     print(f'✅ Base URL: {BASE_URL}')
@@ -77,14 +79,18 @@ def test_chat(message: str | None = None):
     import urllib.request
 
     if not message:
-        message = 'Hello! In one sentence, what is the most important skincare tip?'
+        message = (
+            'Hello! In one sentence, what is the most important skincare tip?'
+        )
 
     print(f'\n💬 Sending chat: "{message}"')
-    payload = json.dumps({
-        'model': CHAT_MODEL,
-        'messages': [{'role': 'user', 'content': message}],
-        'max_tokens': 100,
-    }).encode()
+    payload = json.dumps(
+        {
+            'model': CHAT_MODEL,
+            'messages': [{'role': 'user', 'content': message}],
+            'max_tokens': 100,
+        }
+    ).encode()
 
     req = urllib.request.Request(
         f'{BASE_URL}/chat/completions',
@@ -100,9 +106,11 @@ def test_chat(message: str | None = None):
             model_used = data.get('model', 'unknown')
             tokens = data.get('usage', {})
             print(f'✅ Model: {model_used}')
-            print(f'✅ Tokens: {tokens.get("total_tokens", "?")} '
-                  f'(prompt: {tokens.get("prompt_tokens", "?")}, '
-                  f'completion: {tokens.get("completion_tokens", "?")})')
+            print(
+                f'✅ Tokens: {tokens.get("total_tokens", "?")} '
+                f'(prompt: {tokens.get("prompt_tokens", "?")}, '
+                f'completion: {tokens.get("completion_tokens", "?")})'
+            )
             print(f'✅ Reply: {reply}')
             return True
     except Exception as e:
@@ -114,21 +122,21 @@ def test_generation():
     """Test with a skincare-specific prompt matching our use case."""
     import urllib.request
 
-    system_prompt = (
-        'Bạn là chuyên gia skincare. Trả lời bằng tiếng Việt, ngắn gọn dưới 100 từ.'
-    )
+    system_prompt = 'Bạn là chuyên gia skincare. Trả lời bằng tiếng Việt, ngắn gọn dưới 100 từ.'
     user_msg = 'Tôi bị mụn và da dầu, routine cơ bản nên có gì?'
 
-    print(f'\n🧪 Testing skincare prompt (Vietnamese)...')
-    payload = json.dumps({
-        'model': CHAT_MODEL,
-        'messages': [
-            {'role': 'system', 'content': system_prompt},
-            {'role': 'user', 'content': user_msg},
-        ],
-        'max_tokens': 200,
-        'temperature': 0.5,
-    }).encode()
+    print('\n🧪 Testing skincare prompt (Vietnamese)...')
+    payload = json.dumps(
+        {
+            'model': CHAT_MODEL,
+            'messages': [
+                {'role': 'system', 'content': system_prompt},
+                {'role': 'user', 'content': user_msg},
+            ],
+            'max_tokens': 200,
+            'temperature': 0.5,
+        }
+    ).encode()
 
     req = urllib.request.Request(
         f'{BASE_URL}/chat/completions',
@@ -151,7 +159,9 @@ def test_generation():
 def main():
     parser = argparse.ArgumentParser(description='Test OpenRouter API')
     parser.add_argument('--chat', type=str, help='Custom chat message to send')
-    parser.add_argument('--models', action='store_true', help='List available models')
+    parser.add_argument(
+        '--models', action='store_true', help='List available models'
+    )
     parser.add_argument('--full', action='store_true', help='Run all tests')
     args = parser.parse_args()
 

@@ -25,12 +25,13 @@ from app.modules.billing.service import (
 from app.modules.billing.subscription_manager import create_pending_subscription
 from app.modules.users.models import User
 
-
 router = APIRouter(prefix='/billing', tags=['billing'])
 logger = logging.getLogger(__name__)
 
 
-@router.get('/subscriptions/current', response_model=SubscriptionResponse | None)
+@router.get(
+    '/subscriptions/current', response_model=SubscriptionResponse | None
+)
 def get_active_subscription(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -46,7 +47,9 @@ def get_subscription_history(
     return list_subscription_history(db, current_user)
 
 
-@router.get('/subscriptions/payments', response_model=list[SubscriptionPaymentResponse])
+@router.get(
+    '/subscriptions/payments', response_model=list[SubscriptionPaymentResponse]
+)
 def get_payments(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -82,12 +85,19 @@ def post_initiate_subscription(
             db, current_user.id, payload.plan_type, payload.billing_cycle
         )
     except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        )
     except RuntimeError as exc:
-        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc))
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)
+        )
     except IntegrityError:
         db.rollback()
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Order code conflict; please retry")
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail='Order code conflict; please retry',
+        )
     return {
         'subscription_id': subscription.id,
         'order_code': subscription.payment_method,
@@ -111,32 +121,34 @@ def post_instant_pro(
         payment_method=None,
         auto_renew=False,
     )
-    return {"success": True, "plan_type": "pro"}
+    return {'success': True, 'plan_type': 'pro'}
 
 
 @router.post('/webhooks/payos')
-async def post_payos_webhook(request: Request, db: Session = Depends(get_db)) -> dict:
+async def post_payos_webhook(
+    request: Request, db: Session = Depends(get_db)
+) -> dict:
     from app.modules.billing.payos_client import verify_webhook_signature
 
     try:
         body = await request.json()
     except Exception:
-        raise HTTPException(status_code=400, detail="Invalid JSON body")
+        raise HTTPException(status_code=400, detail='Invalid JSON body')
 
-    signature = body.get("sign", "")
+    signature = body.get('sign', '')
     if not verify_webhook_signature(body, signature):
-        logger.warning("PayOS webhook rejected: invalid signature")
-        raise HTTPException(status_code=400, detail="Invalid signature")
+        logger.warning('PayOS webhook rejected: invalid signature')
+        raise HTTPException(status_code=400, detail='Invalid signature')
 
-    data = body.get("data", {})
-    order_code = str(data.get("orderCode", ""))
-    status_payment = data.get("status")
-    payment_code = str(data.get("code", ""))
-    amount = data.get("amount", 0)
+    data = body.get('data', {})
+    order_code = str(data.get('orderCode', ''))
+    status_payment = data.get('status')
+    payment_code = str(data.get('code', ''))
+    amount = data.get('amount', 0)
 
     # Require BOTH paid status AND success code to activate
-    if status_payment != "PAID" or payment_code != "00":
-        return {"success": True}
+    if status_payment != 'PAID' or payment_code != '00':
+        return {'success': True}
 
     try:
         log = PayOSWebhookLog(
@@ -149,40 +161,66 @@ async def post_payos_webhook(request: Request, db: Session = Depends(get_db)) ->
         db.flush()
     except IntegrityError:
         db.rollback()
-        logger.info("PayOS webhook: duplicate delivery for orderCode=%s; ignoring", order_code)
-        return {"success": True}
+        logger.info(
+            'PayOS webhook: duplicate delivery for orderCode=%s; ignoring',
+            order_code,
+        )
+        return {'success': True}
 
     try:
-        sub = db.query(Subscription).filter(Subscription.payment_method == order_code).first()
+        sub = (
+            db.query(Subscription)
+            .filter(Subscription.payment_method == order_code)
+            .first()
+        )
         if not sub:
-            logger.warning("PayOS webhook: no subscription found for orderCode=%s", order_code)
+            logger.warning(
+                'PayOS webhook: no subscription found for orderCode=%s',
+                order_code,
+            )
             log.processed = True
             db.add(log)
             db.commit()
-            return {"success": True}
-        if sub.status != "pending_payment":
-            logger.info("PayOS webhook: subscription %s already %s; ignoring", sub.id, sub.status)
+            return {'success': True}
+        if sub.status != 'pending_payment':
+            logger.info(
+                'PayOS webhook: subscription %s already %s; ignoring',
+                sub.id,
+                sub.status,
+            )
             log.processed = True
             db.add(log)
             db.commit()
-            return {"success": True}
+            return {'success': True}
 
-        from app.modules.billing.subscription_manager import activate_subscription_from_payment
+        from app.modules.billing.subscription_manager import (
+            activate_subscription_from_payment,
+        )
 
         activate_subscription_from_payment(db, sub.id, amount, order_code)
         log.processed = True
         db.add(log)
         db.commit()
-        logger.info("PayOS webhook: activated subscription %s for orderCode=%s", sub.id, order_code)
+        logger.info(
+            'PayOS webhook: activated subscription %s for orderCode=%s',
+            sub.id,
+            order_code,
+        )
     except ValueError as exc:
         db.rollback()
-        logger.warning("PayOS webhook: activation rejected for orderCode=%s: %s", order_code, exc)
+        logger.warning(
+            'PayOS webhook: activation rejected for orderCode=%s: %s',
+            order_code,
+            exc,
+        )
     except Exception:
         db.rollback()
-        logger.exception("PayOS webhook: infra error for orderCode=%s", order_code)
+        logger.exception(
+            'PayOS webhook: infra error for orderCode=%s', order_code
+        )
         raise
 
-    return {"success": True}
+    return {'success': True}
 
 
 @router.post('/subscriptions/verify')
@@ -193,7 +231,9 @@ def post_verify_subscription(
 ) -> dict:
     """Verify PayOS payment and activate subscription after checkout return."""
     from app.modules.billing.payos_client import get_payment_link_info
-    from app.modules.billing.subscription_manager import activate_subscription_from_payment
+    from app.modules.billing.subscription_manager import (
+        activate_subscription_from_payment,
+    )
 
     order_code = str(payload.order_code)
     sub = (
@@ -205,27 +245,43 @@ def post_verify_subscription(
         .first()
     )
     if not sub:
-        raise HTTPException(status_code=404, detail="Subscription not found for this order")
+        raise HTTPException(
+            status_code=404, detail='Subscription not found for this order'
+        )
 
-    if sub.status == "active":
-        return {"success": True, "status": "active", "message": "Subscription already active"}
+    if sub.status == 'active':
+        return {
+            'success': True,
+            'status': 'active',
+            'message': 'Subscription already active',
+        }
 
-    if sub.status != "pending_payment":
-        raise HTTPException(status_code=400, detail=f"Subscription in unexpected state: {sub.status}")
+    if sub.status != 'pending_payment':
+        raise HTTPException(
+            status_code=400,
+            detail=f'Subscription in unexpected state: {sub.status}',
+        )
 
     payment_link_id = sub.payos_payment_link_id
     if not payment_link_id:
-        raise HTTPException(status_code=400, detail="No payment link ID stored; cannot verify")
+        raise HTTPException(
+            status_code=400, detail='No payment link ID stored; cannot verify'
+        )
 
     info = get_payment_link_info(payment_link_id)
     if not info:
-        raise HTTPException(status_code=502, detail="Could not reach PayOS to verify payment")
+        raise HTTPException(
+            status_code=502, detail='Could not reach PayOS to verify payment'
+        )
 
-    payos_status = info.get("status")
-    payos_amount = info.get("amount") or info.get("amountPaid") or 0
+    payos_status = info.get('status')
+    payos_amount = info.get('amount') or info.get('amountPaid') or 0
 
-    if payos_status != "PAID":
-        raise HTTPException(status_code=402, detail=f"Payment not confirmed. PayOS status: {payos_status}")
+    if payos_status != 'PAID':
+        raise HTTPException(
+            status_code=402,
+            detail=f'Payment not confirmed. PayOS status: {payos_status}',
+        )
 
     subscription_id = sub.id
     try:
@@ -240,10 +296,20 @@ def post_verify_subscription(
     except IntegrityError:
         db.rollback()
         db.expire_all()
-        sub = db.query(Subscription).filter(Subscription.id == subscription_id).first()
-        if sub and sub.status == "active":
-            return {"success": True, "status": "active", "message": "Subscription already active"}
-        raise HTTPException(status_code=402, detail="Payment is still being processed")
+        sub = (
+            db.query(Subscription)
+            .filter(Subscription.id == subscription_id)
+            .first()
+        )
+        if sub and sub.status == 'active':
+            return {
+                'success': True,
+                'status': 'active',
+                'message': 'Subscription already active',
+            }
+        raise HTTPException(
+            status_code=402, detail='Payment is still being processed'
+        )
 
     log.processed = True
     db.add(log)
@@ -254,4 +320,8 @@ def post_verify_subscription(
         db.rollback()
         raise HTTPException(status_code=400, detail=str(exc))
 
-    return {"success": True, "status": "active", "message": "Subscription activated"}
+    return {
+        'success': True,
+        'status': 'active',
+        'message': 'Subscription activated',
+    }

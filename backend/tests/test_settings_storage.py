@@ -11,9 +11,12 @@ DEMO_PASSWORD = 'Password123!'
 
 
 def _auth_headers(client: TestClient) -> dict[str, str]:
-    resp = client.post('/api/v1/auth/login', json={'email': DEMO_EMAIL, 'password': DEMO_PASSWORD})
+    resp = client.post(
+        '/api/v1/auth/login',
+        json={'email': DEMO_EMAIL, 'password': DEMO_PASSWORD},
+    )
     assert resp.status_code == 200
-    return {'Authorization': f"Bearer {resp.json()['access_token']}"}
+    return {'Authorization': f'Bearer {resp.json()["access_token"]}'}
 
 
 class TestSettingsStorage:

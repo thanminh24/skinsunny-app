@@ -5,7 +5,12 @@ from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.core.deps import get_current_user
-from app.modules.routines.schemas import CompleteStepRequest, RoutineCreateRequest, RoutineDetailResponse, RoutineResponse
+from app.modules.routines.schemas import (
+    CompleteStepRequest,
+    RoutineCreateRequest,
+    RoutineDetailResponse,
+    RoutineResponse,
+)
 from app.modules.routines.service import (
     activate_routine,
     complete_step,
@@ -17,7 +22,6 @@ from app.modules.routines.service import (
     regenerate_routine,
 )
 from app.modules.users.models import User
-
 
 router = APIRouter(prefix='/routines', tags=['routines'])
 
@@ -56,7 +60,9 @@ def post_activate_routine(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> RoutineDetailResponse:
-    return RoutineDetailResponse(**activate_routine(db, current_user, routine_id))
+    return RoutineDetailResponse(
+        **activate_routine(db, current_user, routine_id)
+    )
 
 
 @router.get('/{routine_id}', response_model=RoutineDetailResponse)
@@ -65,7 +71,9 @@ def read_routine(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> RoutineDetailResponse:
-    return RoutineDetailResponse(**get_routine_detail(db, current_user, routine_id))
+    return RoutineDetailResponse(
+        **get_routine_detail(db, current_user, routine_id)
+    )
 
 
 @router.post('/{routine_id}/steps/{step_id}/complete')
@@ -76,7 +84,14 @@ def post_complete_step(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> dict:
-    completion = complete_step(db, current_user, routine_id, step_id, completed_on=payload.completed_on, notes=payload.notes)
+    completion = complete_step(
+        db,
+        current_user,
+        routine_id,
+        step_id,
+        completed_on=payload.completed_on,
+        notes=payload.notes,
+    )
     return {'message': 'Step completed.', 'completion_id': completion.id}
 
 
@@ -86,4 +101,6 @@ def post_regenerate_routine(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> RoutineDetailResponse:
-    return RoutineDetailResponse(**regenerate_routine(db, current_user, routine_id))
+    return RoutineDetailResponse(
+        **regenerate_routine(db, current_user, routine_id)
+    )

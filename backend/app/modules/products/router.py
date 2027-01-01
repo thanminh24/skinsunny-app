@@ -1,22 +1,20 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.core.deps import get_current_user
 from app.modules.products.schemas import (
     IngredientResponse,
-    OCRIngredientItem,
-    ProductCreateRequest,
     ProductConflictResponse,
+    ProductCreateRequest,
     ProductDetailResponse,
     ProductFavoriteResponse,
     ProductOCRResponse,
     ProductResponse,
     ProductScanRequest,
 )
-from app.modules.products.vlm_ocr import OCRIngredient
 from app.modules.products.service import (
     add_favorite,
     create_product_from_scan,
@@ -33,8 +31,8 @@ from app.modules.products.service import (
     scan_product_with_vlm,
     user_ingredient_conflicts,
 )
+from app.modules.products.vlm_ocr import OCRIngredient
 from app.modules.users.models import User
-
 
 router = APIRouter(prefix='/products', tags=['products'])
 
@@ -55,7 +53,13 @@ def post_scan_product(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> ProductResponse:
-    return scan_product(db, current_user, barcode=payload.barcode, name=payload.name, scan_method=payload.scan_method)
+    return scan_product(
+        db,
+        current_user,
+        barcode=payload.barcode,
+        name=payload.name,
+        scan_method=payload.scan_method,
+    )
 
 
 @router.post('', response_model=ProductResponse)
@@ -66,7 +70,10 @@ def post_product(
 ) -> ProductResponse:
     structured: list[OCRIngredient] | None = None
     if payload.structured_ingredients:
-        structured = [OCRIngredient(name=i.name, dosage=i.dosage) for i in payload.structured_ingredients]
+        structured = [
+            OCRIngredient(name=i.name, dosage=i.dosage)
+            for i in payload.structured_ingredients
+        ]
     return create_product_from_scan(
         db,
         current_user,
@@ -104,7 +111,11 @@ async def post_scan_product_ocr(
         scan_method_value = form.get('scan_method')
 
         raw_text = str(raw_text_value) if raw_text_value is not None else None
-        scan_method = str(scan_method_value) if scan_method_value is not None else scan_method
+        scan_method = (
+            str(scan_method_value)
+            if scan_method_value is not None
+            else scan_method
+        )
 
         if file is not None and hasattr(file, 'read'):
             chunks: list[bytes] = []
@@ -115,7 +126,10 @@ async def post_scan_product_ocr(
                     break
                 total += len(chunk)
                 if total > SCAN_OCR_MAX_UPLOAD_BYTES:
-                    raise HTTPException(status_code=413, detail=f"Upload exceeds {SCAN_OCR_MAX_UPLOAD_BYTES // (1024*1024)}MB limit")
+                    raise HTTPException(
+                        status_code=413,
+                        detail=f'Upload exceeds {SCAN_OCR_MAX_UPLOAD_BYTES // (1024 * 1024)}MB limit',
+                    )
                 chunks.append(chunk)
             image_bytes = b''.join(chunks)
             mime_type = getattr(file, 'content_type', None)
@@ -123,7 +137,7 @@ async def post_scan_product_ocr(
         try:
             payload = await request.json()
         except Exception:
-            raise HTTPException(status_code=400, detail="Invalid JSON body")
+            raise HTTPException(status_code=400, detail='Invalid JSON body')
         image_url = payload.get('image_url')
         raw_text = payload.get('raw_text')
         scan_method = payload.get('scan_method') or scan_method
@@ -175,7 +189,9 @@ def post_favorite(
     current_user: User = Depends(get_current_user),
 ) -> ProductFavoriteResponse:
     add_favorite(db, current_user, product_id)
-    return ProductFavoriteResponse(message='Added to favorites.', product_id=product_id)
+    return ProductFavoriteResponse(
+        message='Added to favorites.', product_id=product_id
+    )
 
 
 @router.delete('/{product_id}/favorite', response_model=ProductFavoriteResponse)
@@ -185,7 +201,9 @@ def delete_favorite(
     current_user: User = Depends(get_current_user),
 ) -> ProductFavoriteResponse:
     remove_favorite(db, current_user, product_id)
-    return ProductFavoriteResponse(message='Removed from favorites.', product_id=product_id)
+    return ProductFavoriteResponse(
+        message='Removed from favorites.', product_id=product_id
+    )
 
 
 @router.get('/library', response_model=list[ProductResponse])
@@ -205,12 +223,16 @@ def get_user_conflicts(
 
 
 @router.get('/ingredients/{ingredient_id}', response_model=IngredientResponse)
-def read_ingredient(ingredient_id: str, db: Session = Depends(get_db)) -> IngredientResponse:
+def read_ingredient(
+    ingredient_id: str, db: Session = Depends(get_db)
+) -> IngredientResponse:
     # Ingredients are shared catalog entities; this endpoint stays public by design.
     return get_ingredient(db, ingredient_id)
 
 
-@router.get('/{product_id}/conflicts', response_model=list[ProductConflictResponse])
+@router.get(
+    '/{product_id}/conflicts', response_model=list[ProductConflictResponse]
+)
 def get_product_conflicts(
     product_id: str,
     db: Session = Depends(get_db),
@@ -235,4 +257,6 @@ def delete_user_product(
     current_user: User = Depends(get_current_user),
 ) -> ProductFavoriteResponse:
     delete_product(db, current_user, product_id)
-    return ProductFavoriteResponse(message='Đã xóa sản phẩm khỏi thư viện của bạn.', product_id=product_id)
+    return ProductFavoriteResponse(
+        message='Đã xóa sản phẩm khỏi thư viện của bạn.', product_id=product_id
+    )

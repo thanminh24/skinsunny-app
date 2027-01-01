@@ -14,7 +14,7 @@ from app.modules.products.models import (
     ProductScanLog,
     UserProductFavorite,
 )
-from app.modules.products.vlm_ocr import VLMIngredientExtractor, OCRIngredient
+from app.modules.products.vlm_ocr import OCRIngredient, VLMIngredientExtractor
 from app.modules.users.models import User
 
 _SCALAR_ENRICH_FIELDS = (
@@ -79,7 +79,9 @@ def _find_enrichment_peer(db: Session, product: Product) -> Product | None:
     if product.barcode:
         return (
             db.query(Product)
-            .filter(Product.barcode == product.barcode, Product.id != product.id)
+            .filter(
+                Product.barcode == product.barcode, Product.id != product.id
+            )
             .order_by(Product.updated_at.desc())
             .first()
         )
@@ -91,7 +93,8 @@ def _find_enrichment_peer(db: Session, product: Product) -> Product | None:
             Product.id != product.id,
             _normalized_sql(Product.name) == _normalize_text(product.name),
             _normalized_sql(Product.brand) == _normalize_text(product.brand),
-            _normalized_sql(Product.drug_form) == _normalize_text(product.drug_form),
+            _normalized_sql(Product.drug_form)
+            == _normalize_text(product.drug_form),
         )
         .order_by(Product.updated_at.desc())
         .first()
@@ -101,22 +104,36 @@ def _find_enrichment_peer(db: Session, product: Product) -> Product | None:
 def _gap_fill_scalars(target: Product, source: Product) -> bool:
     changed = False
     for field in _SCALAR_ENRICH_FIELDS:
-        if _is_empty(getattr(target, field)) and not _is_empty(getattr(source, field)):
+        if _is_empty(getattr(target, field)) and not _is_empty(
+            getattr(source, field)
+        ):
             setattr(target, field, getattr(source, field))
             changed = True
     for field in _JSON_ENRICH_FIELDS:
-        if _is_empty(getattr(target, field)) and not _is_empty(getattr(source, field)):
+        if _is_empty(getattr(target, field)) and not _is_empty(
+            getattr(source, field)
+        ):
             setattr(target, field, list(getattr(source, field)))
             changed = True
     return changed
 
 
 def _merge_ingredients(db: Session, target: Product, source: Product) -> bool:
-    target_links = db.query(ProductIngredient).filter(ProductIngredient.product_id == target.id).all()
+    target_links = (
+        db.query(ProductIngredient)
+        .filter(ProductIngredient.product_id == target.id)
+        .all()
+    )
     existing_ids = {row.ingredient_id for row in target_links}
-    source_links = db.query(ProductIngredient).filter(ProductIngredient.product_id == source.id).all()
+    source_links = (
+        db.query(ProductIngredient)
+        .filter(ProductIngredient.product_id == source.id)
+        .all()
+    )
     changed = False
-    max_position = max((row.position_in_list or 0 for row in target_links), default=0)
+    max_position = max(
+        (row.position_in_list or 0 for row in target_links), default=0
+    )
     for link in source_links:
         if link.ingredient_id in existing_ids:
             continue
@@ -149,11 +166,21 @@ def _enrich_product_from_peers(db: Session, product: Product) -> None:
         db.flush()
 
 
-def list_products(db: Session, user: User, search: str | None = None, category: str | None = None) -> list[Product]:
+def list_products(
+    db: Session,
+    user: User,
+    search: str | None = None,
+    category: str | None = None,
+) -> list[Product]:
     query = db.query(Product).filter(Product.owner_user_id == user.id)
     if search:
         like_pattern = f'%{search.strip()}%'
-        query = query.filter(or_(Product.name.ilike(like_pattern), Product.brand.ilike(like_pattern)))
+        query = query.filter(
+            or_(
+                Product.name.ilike(like_pattern),
+                Product.brand.ilike(like_pattern),
+            )
+        )
     if category:
         query = query.filter(Product.category == category)
     return query.order_by(Product.created_at.desc()).limit(50).all()
@@ -166,11 +193,19 @@ def get_product(db: Session, product_id: str, user: User) -> Product:
         .first()
     )
     if not product:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Product not found')
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail='Product not found'
+        )
     return product
 
 
-def scan_product(db: Session, user: User, barcode: str | None, name: str | None, scan_method: str) -> Product:
+def scan_product(
+    db: Session,
+    user: User,
+    barcode: str | None,
+    name: str | None,
+    scan_method: str,
+) -> Product:
     product = _find_owned_product(db, user, barcode=barcode, name=name)
     if not product:
         product = Product(
@@ -187,7 +222,13 @@ def scan_product(db: Session, user: User, barcode: str | None, name: str | None,
         )
         db.add(product)
         db.flush()
-    log = ProductScanLog(user_id=user.id, product_id=product.id, barcode=barcode, query_text=name, scan_method=scan_method)
+    log = ProductScanLog(
+        user_id=user.id,
+        product_id=product.id,
+        barcode=barcode,
+        query_text=name,
+        scan_method=scan_method,
+    )
     db.add(log)
     db.flush()
     _enrich_product_from_peers(db, product)
@@ -211,7 +252,10 @@ def create_product_from_scan(
 ) -> Product:
     clean_name = name.strip()
     if not clean_name:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail='Product name is required')
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail='Product name is required',
+        )
 
     clean_barcode = barcode.strip() if barcode else None
     product = _find_owned_product(
@@ -246,10 +290,17 @@ def create_product_from_scan(
     if structured_ingredients:
         ocr_items = structured_ingredients
     elif ingredients_text:
-        ocr_items = [OCRIngredient(name=n) for n in _parse_ingredient_names(ingredients_text)]
+        ocr_items = [
+            OCRIngredient(name=n)
+            for n in _parse_ingredient_names(ingredients_text)
+        ]
 
     for idx, item in enumerate(ocr_items, start=1):
-        ingredient = db.query(Ingredient).filter(Ingredient.name.ilike(item.name)).first()
+        ingredient = (
+            db.query(Ingredient)
+            .filter(Ingredient.name.ilike(item.name))
+            .first()
+        )
         if not ingredient:
             ingredient = Ingredient(name=item.name, inci_name=item.name)
             db.add(ingredient)
@@ -257,7 +308,10 @@ def create_product_from_scan(
 
         exists = (
             db.query(ProductIngredient)
-            .filter(ProductIngredient.product_id == product.id, ProductIngredient.ingredient_id == ingredient.id)
+            .filter(
+                ProductIngredient.product_id == product.id,
+                ProductIngredient.ingredient_id == ingredient.id,
+            )
             .first()
         )
         if not exists:
@@ -318,17 +372,34 @@ def recent_scans(db: Session, user: User) -> list[ProductScanLog]:
 def get_ingredient(db: Session, ingredient_id: str) -> Ingredient:
     ingredient = db.get(Ingredient, ingredient_id)
     if not ingredient:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Ingredient not found')
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail='Ingredient not found'
+        )
     return ingredient
 
 
 def is_favorite(db: Session, user_id: str, product_id: str) -> bool:
-    return db.query(UserProductFavorite).filter(UserProductFavorite.user_id == user_id, UserProductFavorite.product_id == product_id).first() is not None
+    return (
+        db.query(UserProductFavorite)
+        .filter(
+            UserProductFavorite.user_id == user_id,
+            UserProductFavorite.product_id == product_id,
+        )
+        .first()
+        is not None
+    )
 
 
 def add_favorite(db: Session, user: User, product_id: str) -> None:
     get_product(db, product_id, user)
-    favorite = db.query(UserProductFavorite).filter(UserProductFavorite.user_id == user.id, UserProductFavorite.product_id == product_id).first()
+    favorite = (
+        db.query(UserProductFavorite)
+        .filter(
+            UserProductFavorite.user_id == user.id,
+            UserProductFavorite.product_id == product_id,
+        )
+        .first()
+    )
     if favorite:
         return
     db.add(UserProductFavorite(user_id=user.id, product_id=product_id))
@@ -337,7 +408,14 @@ def add_favorite(db: Session, user: User, product_id: str) -> None:
 
 def remove_favorite(db: Session, user: User, product_id: str) -> None:
     get_product(db, product_id, user)
-    favorite = db.query(UserProductFavorite).filter(UserProductFavorite.user_id == user.id, UserProductFavorite.product_id == product_id).first()
+    favorite = (
+        db.query(UserProductFavorite)
+        .filter(
+            UserProductFavorite.user_id == user.id,
+            UserProductFavorite.product_id == product_id,
+        )
+        .first()
+    )
     if favorite:
         db.delete(favorite)
         db.commit()
@@ -347,7 +425,10 @@ def list_favorites(db: Session, user: User) -> list[Product]:
     favorites = (
         db.query(Product)
         .join(UserProductFavorite, UserProductFavorite.product_id == Product.id)
-        .filter(UserProductFavorite.user_id == user.id, Product.owner_user_id == user.id)
+        .filter(
+            UserProductFavorite.user_id == user.id,
+            Product.owner_user_id == user.id,
+        )
         .order_by(UserProductFavorite.created_at.desc())
         .all()
     )
@@ -373,10 +454,16 @@ def product_detail(db: Session, user: User, product_id: str) -> dict:
         }
         for link, ingredient in ingredients_links
     ]
-    return {'product': product, 'ingredients': ingredients, 'is_favorite': is_favorite(db, user.id, product.id)}
+    return {
+        'product': product,
+        'ingredients': ingredients,
+        'is_favorite': is_favorite(db, user.id, product.id),
+    }
 
 
-def _ingredient_product_map(db: Session, product_ids: list[str]) -> dict[str, list[dict]]:
+def _ingredient_product_map(
+    db: Session, product_ids: list[str]
+) -> dict[str, list[dict]]:
     """Map ingredient_id -> [{id, name}] of the given products that contain it."""
     if not product_ids:
         return {}
@@ -388,12 +475,16 @@ def _ingredient_product_map(db: Session, product_ids: list[str]) -> dict[str, li
     )
     mapping: dict[str, list[dict]] = {}
     for ingredient_id, product_id, product_name in rows:
-        mapping.setdefault(ingredient_id, []).append({'id': product_id, 'name': product_name})
+        mapping.setdefault(ingredient_id, []).append(
+            {'id': product_id, 'name': product_name}
+        )
     return mapping
 
 
 def _build_conflict_dict(
-    db: Session, item: IngredientConflict, product_map: dict[str, list[dict]] | None = None
+    db: Session,
+    item: IngredientConflict,
+    product_map: dict[str, list[dict]] | None = None,
 ) -> dict | None:
     a = db.get(Ingredient, item.ingredient_a_id)
     b = db.get(Ingredient, item.ingredient_b_id)
@@ -413,20 +504,30 @@ def _build_conflict_dict(
     }
 
 
-def ingredient_conflicts_for_product(db: Session, user: User, product_id: str) -> list[dict]:
+def ingredient_conflicts_for_product(
+    db: Session, user: User, product_id: str
+) -> list[dict]:
     get_product(db, product_id, user)
     ingredient_ids = [
         row.ingredient_id
-        for row in db.query(ProductIngredient).filter(ProductIngredient.product_id == product_id).all()
+        for row in db.query(ProductIngredient)
+        .filter(ProductIngredient.product_id == product_id)
+        .all()
     ]
     if len(ingredient_ids) < 2:
         return []
-    rows = db.query(IngredientConflict).filter(
-        IngredientConflict.ingredient_a_id.in_(ingredient_ids),
-        IngredientConflict.ingredient_b_id.in_(ingredient_ids),
-    ).all()
+    rows = (
+        db.query(IngredientConflict)
+        .filter(
+            IngredientConflict.ingredient_a_id.in_(ingredient_ids),
+            IngredientConflict.ingredient_b_id.in_(ingredient_ids),
+        )
+        .all()
+    )
     product_map = _ingredient_product_map(db, [product_id])
-    return [d for item in rows if (d := _build_conflict_dict(db, item, product_map))]
+    return [
+        d for item in rows if (d := _build_conflict_dict(db, item, product_map))
+    ]
 
 
 def user_ingredient_conflicts(db: Session, user: User) -> list[dict]:
@@ -435,33 +536,50 @@ def user_ingredient_conflicts(db: Session, user: User) -> list[dict]:
         row.product_id
         for row in db.query(ProductScanLog.product_id)
         .join(Product, Product.id == ProductScanLog.product_id)
-        .filter(ProductScanLog.user_id == user.id, Product.owner_user_id == user.id)
+        .filter(
+            ProductScanLog.user_id == user.id, Product.owner_user_id == user.id
+        )
         .distinct()
         .all()
     ]
     if not product_ids:
         return []
-    ingredient_ids = list({
-        row.ingredient_id
-        for row in db.query(ProductIngredient.ingredient_id)
-        .filter(ProductIngredient.product_id.in_(product_ids)).all()
-    })
+    ingredient_ids = list(
+        {
+            row.ingredient_id
+            for row in db.query(ProductIngredient.ingredient_id)
+            .filter(ProductIngredient.product_id.in_(product_ids))
+            .all()
+        }
+    )
     if len(ingredient_ids) < 2:
         return []
-    rows = db.query(IngredientConflict).filter(
-        IngredientConflict.ingredient_a_id.in_(ingredient_ids),
-        IngredientConflict.ingredient_b_id.in_(ingredient_ids),
-    ).all()
+    rows = (
+        db.query(IngredientConflict)
+        .filter(
+            IngredientConflict.ingredient_a_id.in_(ingredient_ids),
+            IngredientConflict.ingredient_b_id.in_(ingredient_ids),
+        )
+        .all()
+    )
     product_map = _ingredient_product_map(db, product_ids)
-    return [d for item in rows if (d := _build_conflict_dict(db, item, product_map))]
+    return [
+        d for item in rows if (d := _build_conflict_dict(db, item, product_map))
+    ]
 
 
 def delete_product(db: Session, user: User, product_id: str) -> None:
     """Delete an owned product and its ingredient links, favorites, and scan logs."""
     product = get_product(db, product_id, user)  # 404 if not owned
-    db.query(ProductIngredient).filter(ProductIngredient.product_id == product.id).delete(synchronize_session=False)
-    db.query(UserProductFavorite).filter(UserProductFavorite.product_id == product.id).delete(synchronize_session=False)
-    db.query(ProductScanLog).filter(ProductScanLog.product_id == product.id).delete(synchronize_session=False)
+    db.query(ProductIngredient).filter(
+        ProductIngredient.product_id == product.id
+    ).delete(synchronize_session=False)
+    db.query(UserProductFavorite).filter(
+        UserProductFavorite.product_id == product.id
+    ).delete(synchronize_session=False)
+    db.query(ProductScanLog).filter(
+        ProductScanLog.product_id == product.id
+    ).delete(synchronize_session=False)
     db.delete(product)
     db.commit()
 
@@ -496,7 +614,12 @@ def scan_product_with_vlm(
     """
     extractor = VLMIngredientExtractor()
     try:
-        ocr = extractor.extract(image_url=image_url, raw_text=raw_text, image_bytes=image_bytes, mime_type=mime_type)
+        ocr = extractor.extract(
+            image_url=image_url,
+            raw_text=raw_text,
+            image_bytes=image_bytes,
+            mime_type=mime_type,
+        )
     except RuntimeError as exc:
         message = str(exc)
         status_code = status.HTTP_422_UNPROCESSABLE_ENTITY
@@ -516,8 +639,8 @@ def scan_product_with_vlm(
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail='Thuốc này không thuộc lĩnh vực da liễu. Hệ thống chỉ hỗ trợ sản phẩm dùng cho da, '
-                   'mỹ phẩm, và các thuốc liên quan đến điều trị da (kháng sinh, thuốc gan, kháng nấm...). '
-                   'Vui lòng chụp lại sản phẩm phù hợp.',
+            'mỹ phẩm, và các thuốc liên quan đến điều trị da (kháng sinh, thuốc gan, kháng nấm...). '
+            'Vui lòng chụp lại sản phẩm phù hợp.',
         )
 
     return {
@@ -528,6 +651,8 @@ def scan_product_with_vlm(
         'category': ocr.category,
         'is_dermatology_relevant': ocr.is_dermatology_relevant,
         'inci_text': ocr.inci_text,
-        'ingredients': [{'name': i.name, 'dosage': i.dosage} for i in ocr.ingredients],
+        'ingredients': [
+            {'name': i.name, 'dosage': i.dosage} for i in ocr.ingredients
+        ],
         'matched_product_id': None,
     }

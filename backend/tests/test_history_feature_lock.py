@@ -11,9 +11,12 @@ DEMO_PASSWORD = 'Password123!'
 
 
 def _auth_headers(client: TestClient) -> dict[str, str]:
-    resp = client.post('/api/v1/auth/login', json={'email': DEMO_EMAIL, 'password': DEMO_PASSWORD})
+    resp = client.post(
+        '/api/v1/auth/login',
+        json={'email': DEMO_EMAIL, 'password': DEMO_PASSWORD},
+    )
     assert resp.status_code == 200
-    return {'Authorization': f"Bearer {resp.json()['access_token']}"}
+    return {'Authorization': f'Bearer {resp.json()["access_token"]}'}
 
 
 class TestHistoryFeatureEnabled:
@@ -34,5 +37,8 @@ class TestHistoryFeatureEnabled:
             resp = client.get(path, headers=headers)
             assert resp.status_code == 200
 
-        compare_resp = client.get('/api/v1/history/compare?left_capture_id=a&right_capture_id=b', headers=headers)
+        compare_resp = client.get(
+            '/api/v1/history/compare?left_capture_id=a&right_capture_id=b',
+            headers=headers,
+        )
         assert compare_resp.status_code == 404

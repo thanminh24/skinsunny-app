@@ -24,7 +24,11 @@ PLAN_DURATION_DAYS = {
 def _utc(value: datetime | None) -> datetime | None:
     if value is None:
         return None
-    return value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
+    return (
+        value
+        if value.tzinfo is not None
+        else value.replace(tzinfo=timezone.utc)
+    )
 
 
 def _days_remaining(expires_at: datetime | None, now: datetime) -> int:
@@ -34,7 +38,9 @@ def _days_remaining(expires_at: datetime | None, now: datetime) -> int:
     return max(0, math.ceil((expires - now).total_seconds() / 86400))
 
 
-def _ensure_pro_expiry_notification(db: Session, user: User, now: datetime) -> None:
+def _ensure_pro_expiry_notification(
+    db: Session, user: User, now: datetime
+) -> None:
     if user.plan_type != 'pro' or not (1 <= user.plan_days_remaining <= 7):
         return
 
@@ -58,7 +64,10 @@ def _ensure_pro_expiry_notification(db: Session, user: User, now: datetime) -> N
         message=f'Tài khoản của bạn sẽ hết hạn sau {user.plan_days_remaining} ngày.',
         notification_type='subscription_expiry',
         action_url='/subscription',
-        metadata_json={'days_remaining': user.plan_days_remaining, 'plan_type': 'pro'},
+        metadata_json={
+            'days_remaining': user.plan_days_remaining,
+            'plan_type': 'pro',
+        },
     )
 
 
@@ -104,8 +113,16 @@ def sync_user_plan_state(db: Session, user: User, commit: bool = False) -> User:
             changed = True
     else:
         created_at = _utc(user.created_at) or now
-        trial_start = _utc(user.plan_started_at) if user.plan_type == 'trial' and user.plan_started_at else created_at
-        trial_expires = _utc(user.plan_expires_at) if user.plan_type == 'trial' and user.plan_expires_at else trial_start + timedelta(days=TRIAL_DAYS)
+        trial_start = (
+            _utc(user.plan_started_at)
+            if user.plan_type == 'trial' and user.plan_started_at
+            else created_at
+        )
+        trial_expires = (
+            _utc(user.plan_expires_at)
+            if user.plan_type == 'trial' and user.plan_expires_at
+            else trial_start + timedelta(days=TRIAL_DAYS)
+        )
         remaining = _days_remaining(trial_expires, now)
         if (
             user.plan_type != 'trial'
@@ -150,7 +167,9 @@ def list_subscription_history(db: Session, user: User) -> list[Subscription]:
     )
 
 
-def list_subscription_payments(db: Session, user: User) -> list[SubscriptionPayment]:
+def list_subscription_payments(
+    db: Session, user: User
+) -> list[SubscriptionPayment]:
     sync_user_plan_state(db, user, commit=True)
     return (
         db.query(SubscriptionPayment)
@@ -160,12 +179,25 @@ def list_subscription_payments(db: Session, user: User) -> list[SubscriptionPaym
     )
 
 
-def change_subscription(db: Session, user: User, plan_type: str, billing_cycle: str, payment_method: str | None, auto_renew: bool) -> Subscription:
+def change_subscription(
+    db: Session,
+    user: User,
+    plan_type: str,
+    billing_cycle: str,
+    payment_method: str | None,
+    auto_renew: bool,
+) -> Subscription:
     price = PLAN_PRICES.get((plan_type, billing_cycle))
     if price is None:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='Unsupported plan or billing cycle')
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail='Unsupported plan or billing cycle',
+        )
     if plan_type != 'pro':
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='Only Pro subscriptions are supported')
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail='Only Pro subscriptions are supported',
+        )
 
     active_subscriptions = (
         db.query(Subscription)
@@ -183,7 +215,10 @@ def change_subscription(db: Session, user: User, plan_type: str, billing_cycle: 
 
     duration_days = PLAN_DURATION_DAYS.get(billing_cycle)
     if duration_days is None:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='Unsupported billing cycle')
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail='Unsupported billing cycle',
+        )
 
     expires_at = now + timedelta(days=duration_days)
     subscription = Subscription(

@@ -41,16 +41,21 @@ def list_notifications(db: Session, user: User) -> list[NotificationLog]:
 
 
 def mark_all_read(db: Session, user: User) -> None:
-    db.query(NotificationLog).filter(NotificationLog.user_id == user.id, NotificationLog.is_read.is_(False)).update(
-        {'is_read': True}, synchronize_session=False
-    )
+    db.query(NotificationLog).filter(
+        NotificationLog.user_id == user.id, NotificationLog.is_read.is_(False)
+    ).update({'is_read': True}, synchronize_session=False)
     db.commit()
 
 
-def mark_one_read(db: Session, user: User, notification_id: str) -> NotificationLog:
+def mark_one_read(
+    db: Session, user: User, notification_id: str
+) -> NotificationLog:
     notification = (
         db.query(NotificationLog)
-        .filter(NotificationLog.id == notification_id, NotificationLog.user_id == user.id)
+        .filter(
+            NotificationLog.id == notification_id,
+            NotificationLog.user_id == user.id,
+        )
         .first()
     )
     if not notification:

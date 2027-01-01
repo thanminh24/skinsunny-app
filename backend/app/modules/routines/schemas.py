@@ -6,21 +6,25 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 def _execution_steps_from_text(value: str | None) -> list[str]:
-    text = (value or "").strip()
+    text = (value or '').strip()
     if not text:
         return []
-    text = text.replace("\r\n", "\n")
-    for prefix in ("Cách dùng:", "Cách thực hiện:"):
+    text = text.replace('\r\n', '\n')
+    for prefix in ('Cách dùng:', 'Cách thực hiện:'):
         if text.lower().startswith(prefix.lower()):
-            text = text[len(prefix):].strip()
+            text = text[len(prefix) :].strip()
     raw_items: list[str] = []
-    for line in text.split("\n"):
-        cleaned = line.strip().lstrip("-•*0123456789. ").strip()
+    for line in text.split('\n'):
+        cleaned = line.strip().lstrip('-•*0123456789. ').strip()
         if cleaned:
             raw_items.append(cleaned)
     if len(raw_items) <= 1:
-        raw_items = [item.strip() for item in text.replace(". ", ".\n").split("\n") if item.strip()]
-    return [item.rstrip(".") for item in raw_items if item.rstrip(".")]
+        raw_items = [
+            item.strip()
+            for item in text.replace('. ', '.\n').split('\n')
+            if item.strip()
+        ]
+    return [item.rstrip('.') for item in raw_items if item.rstrip('.')]
 
 
 class RoutineStepCreateRequest(BaseModel):
@@ -68,8 +72,8 @@ class RoutineStepResponse(BaseModel):
     is_completed_today: bool = False
     execution_steps: list[str] = Field(default_factory=list)
 
-    @model_validator(mode="after")
-    def fill_execution_steps(self) -> "RoutineStepResponse":
+    @model_validator(mode='after')
+    def fill_execution_steps(self) -> 'RoutineStepResponse':
         if not self.execution_steps:
             self.execution_steps = _execution_steps_from_text(self.description)
         return self

@@ -20,8 +20,8 @@ logger = logging.getLogger(__name__)
 # Ordered fallback chain: tried in sequence when the primary model fails with 402/429/503.
 # Only text/chat models here (not multimodal) — vision calls pass an explicit model.
 _FALLBACK_MODELS = [
-    "google/gemma-4-31b-it:free",
-    "liquid/lfm-2.5-1.2b-instruct:free",
+    'google/gemma-4-31b-it:free',
+    'liquid/lfm-2.5-1.2b-instruct:free',
 ]
 
 
@@ -33,21 +33,25 @@ def _call_once(
     start: float,
 ) -> str:
     """Single attempt against one model. Raises RuntimeError on any failure."""
-    payload = {**payload, "model": model}
-    resp = client.post("/chat/completions", json=payload, timeout=timeout)
+    payload = {**payload, 'model': model}
+    resp = client.post('/chat/completions', json=payload, timeout=timeout)
     resp.raise_for_status()
     data = resp.json()
     elapsed = time.monotonic() - start
-    usage = data.get("usage", {})
+    usage = data.get('usage', {})
     logger.info(
-        "LLM call: model=%s, tokens=%s, time=%.2fs",
-        model, usage.get("total_tokens", "?"), elapsed,
+        'LLM call: model=%s, tokens=%s, time=%.2fs',
+        model,
+        usage.get('total_tokens', '?'),
+        elapsed,
     )
-    msg = data["choices"][0]["message"]
+    msg = data['choices'][0]['message']
     # Some reasoning/thinking models return content=None with text in other fields
-    content = msg.get("content") or msg.get("text") or msg.get("reasoning") or ""
+    content = (
+        msg.get('content') or msg.get('text') or msg.get('reasoning') or ''
+    )
     if not content:
-        raise RuntimeError("LLM returned empty response")
+        raise RuntimeError('LLM returned empty response')
     return content
 
 
@@ -78,18 +82,20 @@ def chat(
         RuntimeError: On API failure or unexpected response format.
     """
     if not settings.openrouter_enabled:
-        raise RuntimeError("OpenRouter is disabled. Set OPENROUTER_ENABLED=true in .env")
+        raise RuntimeError(
+            'OpenRouter is disabled. Set OPENROUTER_ENABLED=true in .env'
+        )
     if not settings.openrouter_api_key:
-        raise RuntimeError("OPENROUTER_API_KEY is not configured")
+        raise RuntimeError('OPENROUTER_API_KEY is not configured')
 
     primary = model or settings.openrouter_chat_model
     payload: dict[str, Any] = {
-        "messages": messages,
-        "temperature": temperature,
-        "max_tokens": max_tokens,
+        'messages': messages,
+        'temperature': temperature,
+        'max_tokens': max_tokens,
     }
     if response_format:
-        payload["response_format"] = response_format
+        payload['response_format'] = response_format
 
     timeout = float(settings.ai_service_timeout)
 
@@ -116,37 +122,58 @@ def chat(
                 with httpx.Client(
                     base_url=settings.openrouter_base_url,
                     headers={
-                        "Authorization": f"Bearer {api_key}",
-                        "Content-Type": "application/json",
-                        "HTTP-Referer": settings.public_base_url,
-                        "X-Title": settings.app_name,
+                        'Authorization': f'Bearer {api_key}',
+                        'Content-Type': 'application/json',
+                        'HTTP-Referer': settings.public_base_url,
+                        'X-Title': settings.app_name,
                     },
                     timeout=timeout,
                 ) as client:
-                    return _call_once(client, attempt_model, payload, timeout, start)
+                    return _call_once(
+                        client, attempt_model, payload, timeout, start
+                    )
             except httpx.TimeoutException as exc:
                 elapsed = time.monotonic() - start
-                logger.error("LLM timeout on %s (key %d) after %.2fs: %s", attempt_model, key_index, elapsed, exc)
-                raise RuntimeError(f"LLM request timed out after {timeout}s") from exc
+                logger.error(
+                    'LLM timeout on %s (key %d) after %.2fs: %s',
+                    attempt_model,
+                    key_index,
+                    elapsed,
+                    exc,
+                )
+                raise RuntimeError(
+                    f'LLM request timed out after {timeout}s'
+                ) from exc
             except httpx.HTTPStatusError as exc:
                 status = exc.response.status_code
                 elapsed = time.monotonic() - start
                 logger.warning(
-                    "LLM HTTP %s on %s (key %d) after %.2fs — %s",
-                    status, attempt_model, key_index, elapsed,
+                    'LLM HTTP %s on %s (key %d) after %.2fs — %s',
+                    status,
+                    attempt_model,
+                    key_index,
+                    elapsed,
                     exc.response.text[:200],
                 )
-                last_exc = RuntimeError(f"LLM API error: {status}")
+                last_exc = RuntimeError(f'LLM API error: {status}')
                 if status not in (402, 429, 503):
                     raise last_exc from exc  # non-retryable status
                 # 402/429/503 → try next key, then next model
                 continue
             except (KeyError, IndexError) as exc:
                 elapsed = time.monotonic() - start
-                logger.error("LLM unexpected response on %s (key %d) after %.2fs: %s", attempt_model, key_index, elapsed, exc)
-                raise RuntimeError(f"Unexpected LLM response format: {exc}") from exc
+                logger.error(
+                    'LLM unexpected response on %s (key %d) after %.2fs: %s',
+                    attempt_model,
+                    key_index,
+                    elapsed,
+                    exc,
+                )
+                raise RuntimeError(
+                    f'Unexpected LLM response format: {exc}'
+                ) from exc
 
-    raise last_exc or RuntimeError("All LLM models/keys exhausted")
+    raise last_exc or RuntimeError('All LLM models/keys exhausted')
 
 
 def chat_with_json_output(
@@ -161,14 +188,15 @@ def chat_with_json_output(
         model=model,
         temperature=temperature,
         max_tokens=max_tokens,
-        response_format={"type": "json_object"},
+        response_format={'type': 'json_object'},
     )
     try:
         return json.loads(raw)
     except json.JSONDecodeError:
         # Try to extract JSON from markdown fences
         import re
+
         match = re.search(r'\{.*\}', raw, re.DOTALL)
         if match:
             return json.loads(match.group(0))
-        raise RuntimeError(f"LLM did not return valid JSON: {raw[:500]}")
+        raise RuntimeError(f'LLM did not return valid JSON: {raw[:500]}')

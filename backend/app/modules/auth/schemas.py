@@ -1,20 +1,21 @@
 from __future__ import annotations
+
 import re
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from app.modules.users.schemas import UserResponse
 
 
 def _validate_password_complexity(v: str) -> str:
     if len(v) < 8:
-        raise ValueError("Mật khẩu phải có ít nhất 8 ký tự")
-    if not re.search(r"[A-Z]", v):
-        raise ValueError("Mật khẩu phải có ít nhất 1 chữ hoa")
-    if not re.search(r"[a-z]", v):
-        raise ValueError("Mật khẩu phải có ít nhất 1 chữ thường")
+        raise ValueError('Mật khẩu phải có ít nhất 8 ký tự')
+    if not re.search(r'[A-Z]', v):
+        raise ValueError('Mật khẩu phải có ít nhất 1 chữ hoa')
+    if not re.search(r'[a-z]', v):
+        raise ValueError('Mật khẩu phải có ít nhất 1 chữ thường')
     if not re.search(r"[0-9!@#$%^&*()_+\-=\[\]{};':\"\\|,.<>/?]", v):
-        raise ValueError("Mật khẩu phải có ít nhất 1 số hoặc ký tự đặc biệt")
+        raise ValueError('Mật khẩu phải có ít nhất 1 số hoặc ký tự đặc biệt')
     return v
 
 
@@ -28,7 +29,7 @@ class RegisterRequest(BaseModel):
     skin_types: list[str] | None = None
     skin_concerns: list[str] | None = None
 
-    @field_validator("password")
+    @field_validator('password')
     @classmethod
     def validate_password(cls, v: str) -> str:
         return _validate_password_complexity(v)
@@ -85,7 +86,7 @@ class ResetPasswordRequest(BaseModel):
     token: str = Field(min_length=64, max_length=64)
     new_password: str = Field(min_length=8, max_length=128)
 
-    @field_validator("new_password")
+    @field_validator('new_password')
     @classmethod
     def validate_new_password(cls, v: str) -> str:
         return _validate_password_complexity(v)
@@ -95,7 +96,7 @@ class ChangePasswordRequest(BaseModel):
     current_password: str
     new_password: str = Field(min_length=8, max_length=128)
 
-    @field_validator("new_password")
+    @field_validator('new_password')
     @classmethod
     def validate_new_password(cls, v: str) -> str:
         return _validate_password_complexity(v)

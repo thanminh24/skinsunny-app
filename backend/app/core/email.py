@@ -10,12 +10,16 @@ from app.core.config import settings
 logger = logging.getLogger(__name__)
 
 
-def send_email(to_email: str, subject: str, body: str, html_body: str | None = None) -> bool:
+def send_email(
+    to_email: str, subject: str, body: str, html_body: str | None = None
+) -> bool:
     if not settings.smtp_host:
         return False
 
     message = EmailMessage()
-    message['From'] = formataddr((settings.smtp_from_name, settings.smtp_from_email))
+    message['From'] = formataddr(
+        (settings.smtp_from_name, settings.smtp_from_email)
+    )
     message['To'] = to_email
     message['Subject'] = subject
     message.set_content(body)
@@ -23,7 +27,9 @@ def send_email(to_email: str, subject: str, body: str, html_body: str | None = N
         message.add_alternative(html_body, subtype='html')
 
     try:
-        with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=15) as smtp:
+        with smtplib.SMTP(
+            settings.smtp_host, settings.smtp_port, timeout=15
+        ) as smtp:
             smtp.ehlo()
             if settings.smtp_use_tls:
                 smtp.starttls()
@@ -35,7 +41,8 @@ def send_email(to_email: str, subject: str, body: str, html_body: str | None = N
     except smtplib.SMTPAuthenticationError as exc:
         logger.warning(
             'SMTP auth failed for %s — check credentials or set EXPOSE_OTP_PREVIEW=true for dev. Error: %s',
-            to_email, exc,
+            to_email,
+            exc,
         )
         raise
     except Exception as exc:

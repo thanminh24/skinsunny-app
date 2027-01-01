@@ -9,7 +9,6 @@ from app.modules.dashboard.schemas import DashboardResponse
 from app.modules.dashboard.service import home_summary
 from app.modules.users.models import User
 
-
 router = APIRouter(prefix='/dashboard', tags=['dashboard'])
 
 

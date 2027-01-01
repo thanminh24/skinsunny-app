@@ -5,10 +5,16 @@ from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.core.deps import get_current_user
-from app.modules.notifications.schemas import NotificationMarkReadResponse, NotificationResponse
-from app.modules.notifications.service import list_notifications, mark_all_read, mark_one_read
+from app.modules.notifications.schemas import (
+    NotificationMarkReadResponse,
+    NotificationResponse,
+)
+from app.modules.notifications.service import (
+    list_notifications,
+    mark_all_read,
+    mark_one_read,
+)
 from app.modules.users.models import User
-
 
 router = APIRouter(prefix='/notifications', tags=['notifications'])
 
@@ -27,7 +33,9 @@ def read_all(
     current_user: User = Depends(get_current_user),
 ) -> NotificationMarkReadResponse:
     mark_all_read(db, current_user)
-    return NotificationMarkReadResponse(message='All notifications marked as read.')
+    return NotificationMarkReadResponse(
+        message='All notifications marked as read.'
+    )
 
 
 @router.post('/{notification_id}/read', response_model=NotificationResponse)

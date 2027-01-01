@@ -17,7 +17,12 @@ Quy tắc:
 - Không chẩn đoán y khoa"""
 
 
-def personalize_routine_tips(steps: list[dict], skin_type: str | None, problems: list[str], routine_type: str) -> list[dict]:
+def personalize_routine_tips(
+    steps: list[dict],
+    skin_type: str | None,
+    problems: list[str],
+    routine_type: str,
+) -> list[dict]:
     """Personalize routine step descriptions using OpenRouter.
 
     Args:
@@ -35,30 +40,35 @@ def personalize_routine_tips(steps: list[dict], skin_type: str | None, problems:
     try:
         return _call_gemini_for_tips(steps, skin_type, problems, routine_type)
     except Exception as exc:
-        logger.warning(f"OpenRouter routine tips failed: {exc}")
+        logger.warning(f'OpenRouter routine tips failed: {exc}')
         return steps
 
 
-def _call_gemini_for_tips(steps: list[dict], skin_type: str | None, problems: list[str], routine_type: str) -> list[dict]:
+def _call_gemini_for_tips(
+    steps: list[dict],
+    skin_type: str | None,
+    problems: list[str],
+    routine_type: str,
+) -> list[dict]:
     # Build compact prompt
-    steps_text = "\n".join(
-        f"{i+1}. [{s['category']}] {s['description']}"
+    steps_text = '\n'.join(
+        f'{i + 1}. [{s["category"]}] {s["description"]}'
         for i, s in enumerate(steps)
     )
 
     prompt = (
-        f"Loại da: {skin_type or 'thường'}\n"
-        f"Vấn đề: {', '.join(problems) or 'không có'}\n"
-        f"Routine: {routine_type}\n"
-        f"Các bước:\n{steps_text}\n\n"
-        f"Viết lại mỗi bước ngắn gọn, cá nhân hóa. Trả về định dạng:\n"
-        f"1. [category] description\n2. [category] description\n..."
+        f'Loại da: {skin_type or "thường"}\n'
+        f'Vấn đề: {", ".join(problems) or "không có"}\n'
+        f'Routine: {routine_type}\n'
+        f'Các bước:\n{steps_text}\n\n'
+        f'Viết lại mỗi bước ngắn gọn, cá nhân hóa. Trả về định dạng:\n'
+        f'1. [category] description\n2. [category] description\n...'
     )
 
     text = llm_chat(
         messages=[
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": prompt},
+            {'role': 'system', 'content': SYSTEM_PROMPT},
+            {'role': 'user', 'content': prompt},
         ],
         temperature=0.5,
         max_tokens=500,
@@ -71,27 +81,29 @@ def _call_gemini_for_tips(steps: list[dict], skin_type: str | None, problems: li
     return personalized if personalized else steps
 
 
-def _parse_gemini_response(text: str, original_steps: list[dict]) -> list[dict] | None:
-    lines = [l.strip() for l in text.strip().split("\n") if l.strip()]
+def _parse_gemini_response(
+    text: str, original_steps: list[dict]
+) -> list[dict] | None:
+    lines = [l.strip() for l in text.strip().split('\n') if l.strip()]
     result: list[dict] = []
 
     for i, line in enumerate(lines):
         if i >= len(original_steps):
             break
         # Remove leading number
-        if ". " in line[:4]:
-            line = line.split(". ", 1)[1]
+        if '. ' in line[:4]:
+            line = line.split('. ', 1)[1]
         # Extract [category] if present
-        if line.startswith("[") and "]" in line:
-            cat, desc = line.split("]", 1)
+        if line.startswith('[') and ']' in line:
+            cat, desc = line.split(']', 1)
             cat = cat[1:].strip()
             desc = desc.strip()
         else:
-            cat = original_steps[i].get("category", "")
+            cat = original_steps[i].get('category', '')
             desc = line
 
         step = dict(original_steps[i])
-        step["description"] = desc
+        step['description'] = desc
         result.append(step)
 
     return result if len(result) == len(original_steps) else None

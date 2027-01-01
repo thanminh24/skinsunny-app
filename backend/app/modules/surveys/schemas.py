@@ -9,12 +9,12 @@ from pydantic import BaseModel, Field
 class SurveySubmitRequest(BaseModel):
     answers: dict[str, Any] = Field(
         default_factory=lambda: {
-            "satisfaction": 3,
-            "routine_follow": 3,
-            "skin_concern": "",
-            "improvement": "",
-            "product_reaction": "",
-            "note": None,
+            'satisfaction': 3,
+            'routine_follow': 3,
+            'skin_concern': '',
+            'improvement': '',
+            'product_reaction': '',
+            'note': None,
         }
     )
 
@@ -27,4 +27,4 @@ class SurveyResponseOut(BaseModel):
     ai_tip: str | None
     created_at: datetime
 
-    model_config = {"from_attributes": True}
+    model_config = {'from_attributes': True}

@@ -2,8 +2,7 @@ from __future__ import annotations
 
 from sqlalchemy import inspect, text
 
-from app.core.db import engine
-from app.core.db import create_all_tables
+from app.core.db import create_all_tables, engine
 from app.modules.admin import models as admin_models  # noqa: F401
 from app.modules.ai_chat import models as ai_chat_models  # noqa: F401
 from app.modules.auth import models as auth_models  # noqa: F401
@@ -30,7 +29,9 @@ def _ensure_user_skin_types_column() -> None:
     if 'skin_types' in columns:
         return
     with engine.begin() as conn:
-        conn.execute(text("ALTER TABLE users ADD COLUMN skin_types JSON DEFAULT '[]'"))
+        conn.execute(
+            text("ALTER TABLE users ADD COLUMN skin_types JSON DEFAULT '[]'")
+        )
 
 
 if __name__ == '__main__':

@@ -11,8 +11,11 @@ from app.core.db import SessionLocal
 from app.demo_accounts import create_demo_accounts
 from app.modules.routines.models import ConditionRoutineStep, SkinCondition
 
-
-CONDITION_ROUTINE_CSV = Path(__file__).resolve().parents[1] / 'data' / 'skinsunny_condition_routine_steps_detailed.csv'
+CONDITION_ROUTINE_CSV = (
+    Path(__file__).resolve().parents[1]
+    / 'data'
+    / 'skinsunny_condition_routine_steps_detailed.csv'
+)
 
 
 def _json_list(value: str | None) -> list:
@@ -33,7 +36,9 @@ def seed_condition_routine_kb(db: Session) -> None:
     if not CONDITION_ROUTINE_CSV.exists():
         return
 
-    with CONDITION_ROUTINE_CSV.open('r', encoding='utf-8-sig', newline='') as handle:
+    with CONDITION_ROUTINE_CSV.open(
+        'r', encoding='utf-8-sig', newline=''
+    ) as handle:
         rows = list(csv.DictReader(handle))
 
     existing_conditions = {
@@ -49,8 +54,12 @@ def seed_condition_routine_kb(db: Session) -> None:
             condition = SkinCondition(condition_code=condition_code)
             db.add(condition)
             existing_conditions[condition_code] = condition
-        condition.condition_en = (row.get('condition_en') or condition_code).strip()
-        condition.condition_vi = (row.get('condition_vi') or condition_code).strip()
+        condition.condition_en = (
+            row.get('condition_en') or condition_code
+        ).strip()
+        condition.condition_vi = (
+            row.get('condition_vi') or condition_code
+        ).strip()
         condition.routine_version = (row.get('routine_version') or 'v1').strip()
         condition.locale = (row.get('locale') or 'vi-VN').strip()
         condition.source_refs = _json_list(row.get('source_refs_json'))
@@ -64,11 +73,19 @@ def seed_condition_routine_kb(db: Session) -> None:
         locale = (row.get('locale') or 'vi-VN').strip()
         session = (row.get('session') or '').strip()
         step_order = int(row.get('step_order') or 0)
-        csv_step_keys.add((condition_code, routine_version, locale, session, step_order))
+        csv_step_keys.add(
+            (condition_code, routine_version, locale, session, step_order)
+        )
         csv_scopes.add((condition_code, routine_version, locale))
 
     existing_steps = {
-        (step.condition_code, step.routine_version, step.locale, step.session, step.step_order): step
+        (
+            step.condition_code,
+            step.routine_version,
+            step.locale,
+            step.session,
+            step.step_order,
+        ): step
         for step in db.query(ConditionRoutineStep).all()
     }
 
@@ -86,7 +103,13 @@ def seed_condition_routine_kb(db: Session) -> None:
         locale = (row.get('locale') or 'vi-VN').strip()
         session = (row.get('session') or '').strip()
         step_order = int(row.get('step_order') or 0)
-        step_key = (condition_code, routine_version, locale, session, step_order)
+        step_key = (
+            condition_code,
+            routine_version,
+            locale,
+            session,
+            step_order,
+        )
         source_refs = _json_list(row.get('source_refs_json'))
 
         step = existing_steps.get(step_key)
@@ -105,15 +128,23 @@ def seed_condition_routine_kb(db: Session) -> None:
         step.step_name = (row.get('step_name') or '').strip()
         step.product_form = (row.get('product_form') or '').strip() or None
         step.active_ingredients = _json_list(row.get('active_ingredients_json'))
-        step.concentration_summary = (row.get('concentration_summary') or '').strip() or None
+        step.concentration_summary = (
+            row.get('concentration_summary') or ''
+        ).strip() or None
         step.dose_amount = (row.get('dose_amount') or '').strip() or None
-        step.application_area = (row.get('application_area') or '').strip() or None
+        step.application_area = (
+            row.get('application_area') or ''
+        ).strip() or None
         step.how_to_apply = (row.get('how_to_apply') or '').strip() or None
         step.frequency = (row.get('frequency') or '').strip() or None
         step.wait_time = (row.get('wait_time') or '').strip() or None
-        step.avoid_or_do_not_mix = (row.get('avoid_or_do_not_mix') or '').strip() or None
+        step.avoid_or_do_not_mix = (
+            row.get('avoid_or_do_not_mix') or ''
+        ).strip() or None
         step.notes = (row.get('notes') or '').strip() or None
-        step.expected_timeline = (row.get('expected_timeline') or '').strip() or None
+        step.expected_timeline = (
+            row.get('expected_timeline') or ''
+        ).strip() or None
         step.is_prescription_only = _bool(row.get('is_prescription_only'))
         step.source_refs = source_refs
     db.commit()

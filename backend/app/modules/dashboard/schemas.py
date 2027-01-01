@@ -3,7 +3,6 @@ from __future__ import annotations
 from pydantic import BaseModel
 
 from app.modules.captures.schemas import AnalysisResponse, CaptureResponse
-from app.modules.routines.schemas import RoutineResponse, RoutineStepResponse
 from app.modules.users.schemas import UserResponse
 
 

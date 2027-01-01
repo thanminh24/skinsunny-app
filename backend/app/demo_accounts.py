@@ -1,4 +1,5 @@
 """Creates the two demo logins for local use, never in production."""
+
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone

@@ -2,16 +2,29 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Request,
+    UploadFile,
+    status,
+)
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.core.deps import get_current_user
 from app.core.limiter import limiter
-from app.core.storage import delete_local_media, save_upload
-from app.core.storage import resolve_local_path
+from app.core.storage import delete_local_media, resolve_local_path, save_upload
 from app.modules.captures.image_quality_checker import check_image_quality
-from app.modules.captures.schemas import AnalysisResponse, CaptureCreateRequest, CaptureResponse, CaptureWithAnalysisResponse
+from app.modules.captures.schemas import (
+    AnalysisResponse,
+    CaptureCreateRequest,
+    CaptureResponse,
+    CaptureWithAnalysisResponse,
+)
 from app.modules.captures.service import (
     analyze_capture,
     create_capture,
@@ -22,7 +35,6 @@ from app.modules.captures.service import (
     list_captures,
 )
 from app.modules.users.models import User
-
 
 router = APIRouter(prefix='/captures', tags=['captures'])
 
@@ -50,7 +62,9 @@ async def upload_capture(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> CaptureResponse:
-    image_url = await save_upload(file, category='captures', owner_id=current_user.id)
+    image_url = await save_upload(
+        file, category='captures', owner_id=current_user.id
+    )
     quality = None
     image_path = resolve_local_path(image_url)
     if image_path:
@@ -60,7 +74,8 @@ async def upload_capture(
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail={
-                'message': quality.rejection_reason or 'Ảnh không đạt yêu cầu chất lượng.',
+                'message': quality.rejection_reason
+                or 'Ảnh không đạt yêu cầu chất lượng.',
                 'quality_rejected': True,
                 'quality_reason': quality.rejection_reason,
                 'lighting_score': quality.lighting_score,
@@ -76,7 +91,9 @@ async def upload_capture(
             'thumbnail_url': image_url,
             'captured_at': captured_at or datetime.now(timezone.utc),
             'capture_type': capture_type,
-            'lighting_score': quality.lighting_score if quality else lighting_score,
+            'lighting_score': quality.lighting_score
+            if quality
+            else lighting_score,
             'focus_score': quality.focus_score if quality else focus_score,
             'angle_score': quality.angle_score if quality else angle_score,
             'notes': notes,
@@ -122,7 +139,9 @@ def post_analyze_capture(
     return analyze_capture(db, current_user, capture_id)
 
 
-@router.get('/{capture_id}/analysis', response_model=CaptureWithAnalysisResponse)
+@router.get(
+    '/{capture_id}/analysis', response_model=CaptureWithAnalysisResponse
+)
 def read_capture_analysis(
     capture_id: str,
     db: Session = Depends(get_db),
@@ -139,4 +158,7 @@ def delete_all_user_captures(
     current_user: User = Depends(get_current_user),
 ) -> dict:
     count = delete_all_captures(db, current_user)
-    return {'deleted': count, 'message': f'Đã xóa {count} ảnh khỏi tài khoản của bạn'}
+    return {
+        'deleted': count,
+        'message': f'Đã xóa {count} ảnh khỏi tài khoản của bạn',
+    }

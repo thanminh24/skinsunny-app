@@ -9,16 +9,20 @@ from fastapi import HTTPException, UploadFile, status
 
 from app.core.config import settings
 
+ALLOWED_IMAGE_TYPES = {
+    'image/jpeg': '.jpg',
+    'image/png': '.png',
+    'image/webp': '.webp',
+}
 
-ALLOWED_IMAGE_TYPES = {'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp'}
 
 # Magic byte signatures for allowed image formats
 def _is_valid_image_bytes(data: bytes) -> bool:
     if len(data) < 12:
         return False
-    if data[:3] == b'\xff\xd8\xff':                    # JPEG
+    if data[:3] == b'\xff\xd8\xff':  # JPEG
         return True
-    if data[:8] == b'\x89PNG\r\n\x1a\n':               # PNG
+    if data[:8] == b'\x89PNG\r\n\x1a\n':  # PNG
         return True
     if data[:4] == b'RIFF' and data[8:12] == b'WEBP':  # WEBP (not generic RIFF)
         return True
@@ -31,10 +35,15 @@ def _safe_segment(value: str) -> str:
 
 
 async def save_upload(file: UploadFile, category: str, owner_id: str) -> str:
-    content_type = file.content_type or mimetypes.guess_type(file.filename or '')[0] or ''
+    content_type = (
+        file.content_type or mimetypes.guess_type(file.filename or '')[0] or ''
+    )
     extension = ALLOWED_IMAGE_TYPES.get(content_type)
     if not extension:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='Only JPEG, PNG, and WEBP images are supported')
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail='Only JPEG, PNG, and WEBP images are supported',
+        )
 
     max_bytes = settings.max_upload_mb * 1024 * 1024
     chunks: list[bytes] = []
@@ -45,11 +54,17 @@ async def save_upload(file: UploadFile, category: str, owner_id: str) -> str:
             break
         total += len(chunk)
         if total > max_bytes:
-            raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail=f'File exceeds {settings.max_upload_mb}MB limit')
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail=f'File exceeds {settings.max_upload_mb}MB limit',
+            )
         chunks.append(chunk)
     content = b''.join(chunks)
     if not _is_valid_image_bytes(content):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='File content does not match an allowed image format')
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail='File content does not match an allowed image format',
+        )
 
     relative_dir = Path(_safe_segment(category)) / _safe_segment(owner_id)
     target_dir = Path(settings.upload_dir) / relative_dir
@@ -80,7 +95,7 @@ def resolve_local_path(image_url: str) -> str | None:
     public_base = settings.public_base_url.rstrip('/')
     media_prefix = f'{public_base}/media/'
     if image_url.startswith(media_prefix):
-        rel_path = image_url[len(media_prefix):]
+        rel_path = image_url[len(media_prefix) :]
         upload_root = Path(settings.upload_dir).resolve()
         local_path = (upload_root / rel_path).resolve()
         # Prevent path traversal outside upload directory

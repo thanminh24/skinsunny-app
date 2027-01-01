@@ -19,7 +19,9 @@ def checkerboard(h: int = 480, w: int = 640, sq: int = 8) -> np.ndarray:
 
 
 def random_noise(h: int = 480, w: int = 640) -> np.ndarray:
-    return np.random.default_rng(42).integers(70, 190, (h, w, 3), dtype=np.uint8)
+    return np.random.default_rng(42).integers(
+        70, 190, (h, w, 3), dtype=np.uint8
+    )
 
 
 def landscape_pattern(h: int = 480, w: int = 640) -> np.ndarray:
@@ -41,7 +43,16 @@ def radial_gradient(h: int = 480, w: int = 640) -> np.ndarray:
 
 def skin_oval(h: int = 480, w: int = 640) -> np.ndarray:
     img = solid(h, w, 115)
-    cv2.ellipse(img, (w // 2, h // 2), (w // 4, int(h * 0.38)), 0, 0, 360, (100, 150, 200), -1)
+    cv2.ellipse(
+        img,
+        (w // 2, h // 2),
+        (w // 4, int(h * 0.38)),
+        0,
+        0,
+        360,
+        (100, 150, 200),
+        -1,
+    )
     return img
 
 
@@ -56,20 +67,22 @@ def cartoon_eyes(h: int = 480, w: int = 640) -> np.ndarray:
 
 def animal_proxy(h: int = 480, w: int = 640) -> np.ndarray:
     img = solid(h, w, 130)
-    fur = np.random.default_rng(7).integers(80, 150, (220, 260, 3), dtype=np.uint8)
+    fur = np.random.default_rng(7).integers(
+        80, 150, (220, 260, 3), dtype=np.uint8
+    )
     img[130:350, 190:450] = fur
     cv2.ellipse(img, (w // 2, h // 2), (120, 100), 0, 0, 360, (95, 120, 145), 4)
     return img
 
 
 BENCHMARK_IMAGES = {
-    "solid_gray": solid,
-    "gradient": gradient,
-    "checkerboard": checkerboard,
-    "noise": random_noise,
-    "landscape": landscape_pattern,
-    "radial_oval": radial_gradient,
-    "skin_oval": skin_oval,
-    "cartoon_eyes": cartoon_eyes,
-    "animal_proxy": animal_proxy,
+    'solid_gray': solid,
+    'gradient': gradient,
+    'checkerboard': checkerboard,
+    'noise': random_noise,
+    'landscape': landscape_pattern,
+    'radial_oval': radial_gradient,
+    'skin_oval': skin_oval,
+    'cartoon_eyes': cartoon_eyes,
+    'animal_proxy': animal_proxy,
 }

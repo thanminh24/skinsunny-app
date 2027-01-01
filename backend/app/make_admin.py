@@ -1,4 +1,5 @@
 """Gives a registered user admin access: python -m app.make_admin EMAIL."""
+
 from __future__ import annotations
 
 import argparse

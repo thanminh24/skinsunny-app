@@ -8,44 +8,49 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
 
-from app.modules.billing.models import Subscription, SubscriptionPayment
 from app.core.config import settings
+from app.modules.billing.models import Subscription, SubscriptionPayment
 from app.modules.billing.payos_client import create_payment_link
 from app.modules.users.models import User
 
 logger = logging.getLogger(__name__)
 
 PLAN_PRICES = {
-    ("pro", "1month"):   69_000,
-    ("pro", "3month"):  169_000,
-    ("pro", "6month"):  329_000,
-    ("pro", "12month"): 599_000,
+    ('pro', '1month'): 69_000,
+    ('pro', '3month'): 169_000,
+    ('pro', '6month'): 329_000,
+    ('pro', '12month'): 599_000,
 }
 
 PLAN_DURATION_DAYS = {
-    ("pro", "1month"): 30,
-    ("pro", "3month"): 90,
-    ("pro", "6month"): 180,
-    ("pro", "12month"): 360,
+    ('pro', '1month'): 30,
+    ('pro', '3month'): 90,
+    ('pro', '6month'): 180,
+    ('pro', '12month'): 360,
 }
 
 
-def create_pending_subscription(db: Session, user_id: str, plan_type: str, billing_cycle: str = "1month") -> tuple[Subscription, str | None]:
+def create_pending_subscription(
+    db: Session, user_id: str, plan_type: str, billing_cycle: str = '1month'
+) -> tuple[Subscription, str | None]:
     """Create a pending subscription with a unique order_code."""
     price = PLAN_PRICES.get((plan_type, billing_cycle))
     if price is None:
-        raise ValueError(f"Unsupported plan: {plan_type}/{billing_cycle}")
-    if plan_type != "pro":
-        raise ValueError("Only Pro subscriptions are supported")
+        raise ValueError(f'Unsupported plan: {plan_type}/{billing_cycle}')
+    if plan_type != 'pro':
+        raise ValueError('Only Pro subscriptions are supported')
 
     # Cancel any existing pending subscriptions for this user
     existing_pending = (
         db.query(Subscription)
-        .filter(Subscription.user_id == user_id, Subscription.status == "pending_payment")
+        .filter(
+            Subscription.user_id == user_id,
+            Subscription.status == 'pending_payment',
+        )
         .all()
     )
     for sub in existing_pending:
-        sub.status = "cancelled"
+        sub.status = 'cancelled'
         db.add(sub)
 
     # Generate unique order_code with collision retry
@@ -54,23 +59,30 @@ def create_pending_subscription(db: Session, user_id: str, plan_type: str, billi
     for attempt in range(max_retries):
         if attempt > 0:
             _time.sleep(0.1)
-        candidate = f"SS{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}{uuid.uuid4().hex[:8].upper()}"
-        numeric_code = int(_hashlib.md5(candidate.encode()).hexdigest()[:8], 16) % 10_000_000_000
-        existing = db.query(Subscription).filter(
-            Subscription.payment_method == str(numeric_code),
-            Subscription.status.in_(["pending_payment", "active"])
-        ).first()
+        candidate = f'SS{datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")}{uuid.uuid4().hex[:8].upper()}'
+        numeric_code = (
+            int(_hashlib.md5(candidate.encode()).hexdigest()[:8], 16)
+            % 10_000_000_000
+        )
+        existing = (
+            db.query(Subscription)
+            .filter(
+                Subscription.payment_method == str(numeric_code),
+                Subscription.status.in_(['pending_payment', 'active']),
+            )
+            .first()
+        )
         if not existing:
             break
     else:
-        raise RuntimeError("Could not generate unique order code after retries")
+        raise RuntimeError('Could not generate unique order code after retries')
 
     subscription = Subscription(
         user_id=user_id,
         plan_type=plan_type,
         price_vnd=price,
         billing_cycle=billing_cycle,
-        status="pending_payment",
+        status='pending_payment',
         started_at=datetime.now(timezone.utc),
         expires_at=None,
         auto_renew=False,
@@ -84,7 +96,7 @@ def create_pending_subscription(db: Session, user_id: str, plan_type: str, billi
         result = create_payment_link(
             order_code=numeric_code,
             amount=price,
-            description=f"SkinSunny Pro {billing_cycle}",
+            description=f'SkinSunny Pro {billing_cycle}',
             return_url=settings.payos_return_url,
             cancel_url=settings.payos_cancel_url,
         )
@@ -93,14 +105,16 @@ def create_pending_subscription(db: Session, user_id: str, plan_type: str, billi
             subscription.payos_payment_link_id = payment_link_id
         else:
             db.rollback()
-            raise RuntimeError("Could not create PayOS checkout link")
+            raise RuntimeError('Could not create PayOS checkout link')
 
     db.commit()
     db.refresh(subscription)
     return subscription, checkout_url
 
 
-def activate_subscription_from_payment(db: Session, subscription_id: str, amount: int, transaction_ref: str) -> Subscription:
+def activate_subscription_from_payment(
+    db: Session, subscription_id: str, amount: int, transaction_ref: str
+) -> Subscription:
     """Activate a subscription after payment confirmation."""
     subscription = (
         db.query(Subscription)
@@ -109,37 +123,45 @@ def activate_subscription_from_payment(db: Session, subscription_id: str, amount
         .first()
     )
     if not subscription:
-        raise ValueError(f"Subscription not found: {subscription_id}")
+        raise ValueError(f'Subscription not found: {subscription_id}')
 
-    if subscription.status == "active":
+    if subscription.status == 'active':
         return subscription
 
-    if subscription.status != "pending_payment":
-        raise ValueError(f"Subscription not in pending_payment state: {subscription.status}")
+    if subscription.status != 'pending_payment':
+        raise ValueError(
+            f'Subscription not in pending_payment state: {subscription.status}'
+        )
 
     if amount < subscription.price_vnd:
-        raise ValueError(f"Underpayment: {amount} < {subscription.price_vnd}")
+        raise ValueError(f'Underpayment: {amount} < {subscription.price_vnd}')
 
     active_subscriptions = (
         db.query(Subscription)
         .filter(
             Subscription.user_id == subscription.user_id,
-            Subscription.status == "active",
+            Subscription.status == 'active',
             Subscription.id != subscription.id,
         )
         .all()
     )
     for item in active_subscriptions:
-        item.status = "cancelled"
+        item.status = 'cancelled'
         item.cancelled_at = datetime.now(timezone.utc)
         db.add(item)
 
-    subscription.status = "active"
+    subscription.status = 'active'
     subscription.started_at = datetime.now(timezone.utc)
-    duration_days = PLAN_DURATION_DAYS.get((subscription.plan_type, subscription.billing_cycle))
+    duration_days = PLAN_DURATION_DAYS.get(
+        (subscription.plan_type, subscription.billing_cycle)
+    )
     if duration_days is None:
-        raise ValueError(f"Unsupported billing cycle: {subscription.billing_cycle}")
-    subscription.expires_at = subscription.started_at + timedelta(days=duration_days)
+        raise ValueError(
+            f'Unsupported billing cycle: {subscription.billing_cycle}'
+        )
+    subscription.expires_at = subscription.started_at + timedelta(
+        days=duration_days
+    )
 
     user = db.get(User, subscription.user_id)
     if user:
@@ -153,9 +175,9 @@ def activate_subscription_from_payment(db: Session, subscription_id: str, amount
         subscription_id=subscription.id,
         user_id=subscription.user_id,
         amount_vnd=amount,
-        currency="VND",
-        payment_method="payos",
-        payment_status="paid",
+        currency='VND',
+        payment_method='payos',
+        payment_status='paid',
         paid_at=datetime.now(timezone.utc),
         transaction_ref=transaction_ref,
     )
@@ -167,11 +189,15 @@ def activate_subscription_from_payment(db: Session, subscription_id: str, amount
 
 
 def cancel_subscription(db: Session, subscription_id: str) -> Subscription:
-    subscription = db.query(Subscription).filter(Subscription.id == subscription_id).first()
+    subscription = (
+        db.query(Subscription)
+        .filter(Subscription.id == subscription_id)
+        .first()
+    )
     if not subscription:
-        raise ValueError(f"Subscription not found: {subscription_id}")
+        raise ValueError(f'Subscription not found: {subscription_id}')
 
-    subscription.status = "cancelled"
+    subscription.status = 'cancelled'
     subscription.cancelled_at = datetime.now(timezone.utc)
     db.add(subscription)
     db.commit()

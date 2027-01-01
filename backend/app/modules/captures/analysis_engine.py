@@ -18,14 +18,14 @@ from app.core.config import settings
 from app.core.storage import resolve_local_path
 from app.modules.captures.models import SkinCapture
 from app.modules.captures.score_mapper import SCORE_MAPPING, probs_to_score
+from app.modules.captures.summary_builder import (
+    build_recommendations,
+    build_summary,
+    estimate_skin_age,
+)
 from app.modules.captures.zone_analyzer import (
     build_zone_breakdown_from_probs,
     build_zone_breakdown_map,
-)
-from app.modules.captures.summary_builder import (
-    build_summary,
-    build_recommendations,
-    estimate_skin_age,
 )
 from app.modules.users.models import User
 
@@ -59,97 +59,127 @@ class LocalFaceAnalyzer:
         self.model_version = settings.face_ai_model_version
         self.upload_dir = Path(settings.upload_dir)
 
-    def analyze(self, capture: SkinCapture, user: User) -> FaceAnalysisArtifacts:
+    def analyze(
+        self, capture: SkinCapture, user: User
+    ) -> FaceAnalysisArtifacts:
         image_path = resolve_local_path(capture.image_url)
 
         if not settings.ai_service_enabled:
-            logger.warning("capture=%s AI_SERVICE_ENABLED=false — analysis rejected", capture.id)
+            logger.warning(
+                'capture=%s AI_SERVICE_ENABLED=false — analysis rejected',
+                capture.id,
+            )
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail='AI service is disabled. Enable AI_SERVICE_ENABLED to analyze skin captures.',
             )
 
         if not image_path:
-            logger.warning("capture=%s image_path unresolvable — analysis rejected", capture.id)
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='Image file could not be resolved.')
+            logger.warning(
+                'capture=%s image_path unresolvable — analysis rejected',
+                capture.id,
+            )
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail='Image file could not be resolved.',
+            )
 
         try:
             return self._call_ai_service(capture, user, image_path)
         except HTTPException:
             raise
         except Exception as exc:
-            logger.error("capture=%s AI service failed; fallback disabled: %s", capture.id, exc)
+            logger.error(
+                'capture=%s AI service failed; fallback disabled: %s',
+                capture.id,
+                exc,
+            )
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail='AI service failed. Please try again when the model service is available.',
             ) from exc
 
-    def _call_ai_service(self, capture: SkinCapture, user: User, image_path: str) -> FaceAnalysisArtifacts:
-        logger.info(f"Calling AI service for capture={capture.id}")
+    def _call_ai_service(
+        self, capture: SkinCapture, user: User, image_path: str
+    ) -> FaceAnalysisArtifacts:
+        logger.info(f'Calling AI service for capture={capture.id}')
         start = time.monotonic()
 
-        with open(image_path, "rb") as f:
-            image_b64 = base64.b64encode(f.read()).decode("utf-8")
+        with open(image_path, 'rb') as f:
+            image_b64 = base64.b64encode(f.read()).decode('utf-8')
 
-        ext = Path(image_path).suffix.lstrip(".").lower()
-        if ext not in ("jpeg", "jpg", "png", "webp"):
-            ext = "jpeg"
-        if ext == "jpg":
-            ext = "jpeg"
+        ext = Path(image_path).suffix.lstrip('.').lower()
+        if ext not in ('jpeg', 'jpg', 'png', 'webp'):
+            ext = 'jpeg'
+        if ext == 'jpg':
+            ext = 'jpeg'
 
         payload = {
-            "image_b64": image_b64,
-            "image_format": ext,
-            "capture_id": capture.id,
-            "user_id": user.id,
-            "run_segmentation": True,
-            "run_classification": True,
+            'image_b64': image_b64,
+            'image_format': ext,
+            'capture_id': capture.id,
+            'user_id': user.id,
+            'run_segmentation': True,
+            'run_classification': True,
         }
 
         try:
             with httpx.Client(timeout=settings.ai_service_timeout) as client:
-                resp = client.post(f"{settings.ai_service_url}/ai/analyze", json=payload)
+                resp = client.post(
+                    f'{settings.ai_service_url}/ai/analyze', json=payload
+                )
                 if resp.status_code >= 400:
-                    detail = "AI service rejected the image."
+                    detail = 'AI service rejected the image.'
                     try:
                         body = resp.json()
-                        detail = str(body.get("detail") or body.get("message") or detail)
+                        detail = str(
+                            body.get('detail') or body.get('message') or detail
+                        )
                     except ValueError:
                         detail = resp.text or detail
-                    raise HTTPException(status_code=resp.status_code, detail=detail)
+                    raise HTTPException(
+                        status_code=resp.status_code, detail=detail
+                    )
                 data = resp.json()
         except HTTPException:
             raise
         except Exception as exc:
             elapsed = time.monotonic() - start
-            logger.error(f"AI service failed after {elapsed:.2f}s: {exc}")
+            logger.error(f'AI service failed after {elapsed:.2f}s: {exc}')
             raise
 
         elapsed = time.monotonic() - start
-        ai_notes = data.get("notes", [])
+        ai_notes = data.get('notes', [])
         logger.info(
-            "capture=%s AI responded in %.2fs | top=%s | regions=%d | severity=%s | notes=%s",
-            capture.id, elapsed,
-            data.get("top_problem", "Unknown"),
-            len(data.get("acne_regions", [])),
-            data.get("acne_severity_label", "?"),
+            'capture=%s AI responded in %.2fs | top=%s | regions=%d | severity=%s | notes=%s',
+            capture.id,
+            elapsed,
+            data.get('top_problem', 'Unknown'),
+            len(data.get('acne_regions', [])),
+            data.get('acne_severity_label', '?'),
             ai_notes,
         )
 
-        probs = data.get("face_problems", {})
+        probs = data.get('face_problems', {})
         if not probs:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail='Face classifier model did not return probabilities. Analysis score was not created.',
             )
-        acne_regions = data.get("acne_regions", [])
-        acne_area_ratio = data.get("acne_area_ratio", 0.0)
-        overlay_b64 = data.get("overlay_image_b64")
+        acne_regions = data.get('acne_regions', [])
+        acne_area_ratio = data.get('acne_area_ratio', 0.0)
+        overlay_b64 = data.get('overlay_image_b64')
 
-        scores = {field: probs_to_score(field, probs) for field in SCORE_MAPPING}
+        scores = {
+            field: probs_to_score(field, probs) for field in SCORE_MAPPING
+        }
 
-        seg_penalty = min(15, len(acne_regions)) + min(25, acne_area_ratio * 250)
-        scores["acne_score"] = int(max(15, min(98, scores["acne_score"] - seg_penalty)))
+        seg_penalty = min(15, len(acne_regions)) + min(
+            25, acne_area_ratio * 250
+        )
+        scores['acne_score'] = int(
+            max(15, min(98, scores['acne_score'] - seg_penalty))
+        )
 
         detected_zones = build_zone_breakdown_from_probs(probs, scores)
 
@@ -159,20 +189,26 @@ class LocalFaceAnalyzer:
 
         return FaceAnalysisArtifacts(
             model_version=self.model_version,
-            confidence_score=round(data.get("top_confidence", 0.75), 2),
-            acne_score=scores["acne_score"],
-            wrinkle_score=scores["wrinkle_score"],
-            pores_score=scores["pores_score"],
-            brightness_score=scores["brightness_score"],
-            hydration_score=scores["hydration_score"],
-            texture_score=scores["texture_score"],
-            dark_spots_score=scores["dark_spots_score"],
+            confidence_score=round(data.get('top_confidence', 0.75), 2),
+            acne_score=scores['acne_score'],
+            wrinkle_score=scores['wrinkle_score'],
+            pores_score=scores['pores_score'],
+            brightness_score=scores['brightness_score'],
+            hydration_score=scores['hydration_score'],
+            texture_score=scores['texture_score'],
+            dark_spots_score=scores['dark_spots_score'],
             detected_zones=detected_zones,
             heatmap_url=heatmap_url,
-            notes=data.get("notes", ["AI service analysis completed"]),
-            acne_severity=data.get("acne_severity_label"),
-            acne_severity_confidence=data.get("acne_severity_confidence", 0.0),
-            face_condition_top1={data.get("top_problem", "Unknown"): data.get("top_confidence", 0.0)} if data.get("top_problem") else {},
+            notes=data.get('notes', ['AI service analysis completed']),
+            acne_severity=data.get('acne_severity_label'),
+            acne_severity_confidence=data.get('acne_severity_confidence', 0.0),
+            face_condition_top1={
+                data.get('top_problem', 'Unknown'): data.get(
+                    'top_confidence', 0.0
+                )
+            }
+            if data.get('top_problem')
+            else {},
             acne_regions=acne_regions,
         )
 
@@ -195,20 +231,28 @@ class LocalFaceAnalyzer:
 
 def build_analysis_payload(capture: SkinCapture, user: User) -> dict[str, Any]:
     artifacts = LocalFaceAnalyzer().analyze(capture, user)
-    overall = int(mean([
-        artifacts.hydration_score, artifacts.brightness_score, artifacts.texture_score,
-        artifacts.pores_score, artifacts.acne_score, artifacts.dark_spots_score,
-        artifacts.wrinkle_score,
-    ]))
+    overall = int(
+        mean(
+            [
+                artifacts.hydration_score,
+                artifacts.brightness_score,
+                artifacts.texture_score,
+                artifacts.pores_score,
+                artifacts.acne_score,
+                artifacts.dark_spots_score,
+                artifacts.wrinkle_score,
+            ]
+        )
+    )
 
     # Composite MACS indices: M=acne, A=hydration, C=texture, S=brightness
     M = artifacts.acne_score
     A = artifacts.hydration_score
     C = artifacts.texture_score
     S = artifacts.brightness_score
-    barrier_index     = round(0.4 * A + 0.3 * M + 0.3 * C)
-    glow_index        = round(0.5 * S + 0.3 * A + 0.2 * C)
-    smoothness_index  = round(0.6 * C + 0.2 * M + 0.2 * A)
+    barrier_index = round(0.4 * A + 0.3 * M + 0.3 * C)
+    glow_index = round(0.5 * S + 0.3 * A + 0.2 * C)
+    smoothness_index = round(0.6 * C + 0.2 * M + 0.2 * A)
     recovery_capacity = round(0.5 * A + 0.3 * C + 0.2 * M)
 
     return {

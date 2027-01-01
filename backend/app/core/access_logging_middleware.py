@@ -21,7 +21,9 @@ def _client_hash(request: Request) -> str | None:
         raw_ip = request.client.host
     if not raw_ip:
         return None
-    return hashlib.sha256(f'{settings.secret_key}:{raw_ip}'.encode('utf-8')).hexdigest()
+    return hashlib.sha256(
+        f'{settings.secret_key}:{raw_ip}'.encode('utf-8')
+    ).hexdigest()
 
 
 def _user_id_from_request(request: Request) -> str | None:
@@ -59,7 +61,10 @@ class AccessLoggingMiddleware(BaseHTTPMiddleware):
                         status_code=response.status_code,
                         count_value=1,
                         client_hash=_client_hash(request),
-                        user_agent=(request.headers.get('user-agent') or '')[:255] or None,
+                        user_agent=(request.headers.get('user-agent') or '')[
+                            :255
+                        ]
+                        or None,
                         occurred_at=datetime.now(timezone.utc),
                     )
                 )

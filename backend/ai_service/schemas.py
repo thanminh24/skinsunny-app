@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 class AnalyzeRequest(BaseModel):
     image_b64: str
-    image_format: str = Field(default="jpeg", pattern="^(jpeg|png|webp)$")
+    image_format: str = Field(default='jpeg', pattern='^(jpeg|png|webp)$')
     capture_id: str
     user_id: str
     run_segmentation: bool = True

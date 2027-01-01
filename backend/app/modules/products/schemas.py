@@ -104,8 +104,6 @@ class ProductCreateRequest(BaseModel):
     scan_method: str = 'manual'
 
 
-
-
 class ProductOCRRequest(BaseModel):
     image_url: str | None = None
     raw_text: str | None = None

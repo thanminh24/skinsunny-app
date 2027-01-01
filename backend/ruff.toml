@@ -1,0 +1,18 @@
+line-length = 80
+
+[lint]
+select = ["E", "W", "F", "I", "C90", "PLR", "D"]
+ignore = ["D1"]
+
+[lint.mccabe]
+max-complexity = 10
+
+[lint.pydocstyle]
+convention = "google"
+
+[lint.per-file-ignores]
+"tests/*" = ["PLR2004"]
+"ai_service/tests/*" = ["PLR2004"]
+
+[format]
+quote-style = "single"

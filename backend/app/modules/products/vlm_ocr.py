@@ -33,7 +33,13 @@ class OCRIngredient:
     dosage: str | None = None
 
 
-PRODUCT_CATEGORIES = ['Làm sạch', 'Dưỡng ẩm', 'Treatment', 'Kem chống nắng', 'Toner']
+PRODUCT_CATEGORIES = [
+    'Làm sạch',
+    'Dưỡng ẩm',
+    'Treatment',
+    'Kem chống nắng',
+    'Toner',
+]
 
 
 def _parse_bool(value: Any, default: bool = True) -> bool:
@@ -94,12 +100,23 @@ class VLMIngredientExtractor:
 
         if provider in {'gemini', 'openrouter'}:
             if not settings.openrouter_enabled:
-                raise RuntimeError('OpenRouter is required for VLM OCR. Set OPENROUTER_ENABLED=true')
+                raise RuntimeError(
+                    'OpenRouter is required for VLM OCR. Set OPENROUTER_ENABLED=true'
+                )
             if not image_url and not raw_text and not image_bytes:
-                raise RuntimeError('Either image_url, raw_text, or image_bytes must be provided')
-            return self._extract_openrouter(image_url=image_url, raw_text=raw_text, image_bytes=image_bytes, mime_type=mime_type)
+                raise RuntimeError(
+                    'Either image_url, raw_text, or image_bytes must be provided'
+                )
+            return self._extract_openrouter(
+                image_url=image_url,
+                raw_text=raw_text,
+                image_bytes=image_bytes,
+                mime_type=mime_type,
+            )
 
-        raise RuntimeError(f'Unsupported VLM OCR provider: {settings.vlm_ocr_provider}')
+        raise RuntimeError(
+            f'Unsupported VLM OCR provider: {settings.vlm_ocr_provider}'
+        )
 
     def _extract_openrouter(
         self,
@@ -150,21 +167,34 @@ class VLMIngredientExtractor:
 
         if image_bytes:
             if len(image_bytes) == 0:
-                raise RuntimeError('Uploaded image file is empty — please select a valid photo')
+                raise RuntimeError(
+                    'Uploaded image file is empty — please select a valid photo'
+                )
             resolved_mime_type = mime_type or 'image/jpeg'
             if not resolved_mime_type.startswith('image/'):
-                raise RuntimeError(f'Uploaded file does not appear to be an image: {resolved_mime_type}')
+                raise RuntimeError(
+                    f'Uploaded file does not appear to be an image: {resolved_mime_type}'
+                )
             image_b64 = base64.b64encode(image_bytes).decode('ascii')
             content.append(
                 {
                     'type': 'image_url',
-                    'image_url': {'url': f'data:{resolved_mime_type};base64,{image_b64}'},
+                    'image_url': {
+                        'url': f'data:{resolved_mime_type};base64,{image_b64}'
+                    },
                 }
             )
         elif raw_text:
-            content.append({'type': 'text', 'text': f'Ingredient list text from label: {raw_text}'})
+            content.append(
+                {
+                    'type': 'text',
+                    'text': f'Ingredient list text from label: {raw_text}',
+                }
+            )
         else:
-            raise RuntimeError('An image or ingredient text is required for OCR — no input was provided')
+            raise RuntimeError(
+                'An image or ingredient text is required for OCR — no input was provided'
+            )
 
         raw = llm_chat(
             messages=[{'role': 'user', 'content': content}],
@@ -177,10 +207,14 @@ class VLMIngredientExtractor:
         if not isinstance(parsed, dict):
             parsed = {}
         raw_ingredients = parsed.get('ingredients') or []
-        ingredients = self._normalize_ingredients(raw_ingredients, parsed.get('inci_text') or raw_text or '')
+        ingredients = self._normalize_ingredients(
+            raw_ingredients, parsed.get('inci_text') or raw_text or ''
+        )
         raw_category = parsed.get('category')
         category = raw_category if raw_category in PRODUCT_CATEGORIES else None
-        is_dermatology_relevant = _parse_bool(parsed.get('is_dermatology_relevant'), default=True)
+        is_dermatology_relevant = _parse_bool(
+            parsed.get('is_dermatology_relevant'), default=True
+        )
         return VLMOCRResult(
             brand=parsed.get('brand'),
             product_name=parsed.get('product_name'),
@@ -193,7 +227,9 @@ class VLMIngredientExtractor:
             provider='openrouter',
         )
 
-    def _normalize_ingredients(self, raw: list[Any], fallback_text: str) -> list[OCRIngredient]:
+    def _normalize_ingredients(
+        self, raw: list[Any], fallback_text: str
+    ) -> list[OCRIngredient]:
         """Accept either list[str] or list[{name, dosage}] from VLM."""
         if not raw:
             return self._parse_text(fallback_text)
@@ -226,29 +262,46 @@ class VLMIngredientExtractor:
         except json.JSONDecodeError:
             match = re.search(r'\{.*\}', joined, re.DOTALL)
             if not match:
-                raise RuntimeError(f'VLM did not return valid JSON: {joined[:500]}')
+                raise RuntimeError(
+                    f'VLM did not return valid JSON: {joined[:500]}'
+                )
             return json.loads(match.group(0))
 
     def _download_image_bytes(self, image_url: str) -> tuple[str, bytes]:
         if _is_private_host(image_url):
-            raise RuntimeError("Remote image URL resolves to a private/restricted address")
+            raise RuntimeError(
+                'Remote image URL resolves to a private/restricted address'
+            )
 
-        with httpx.Client(timeout=15.0, follow_redirects=True, max_redirects=OCR_MAX_REDIRECTS) as client:
-            with client.stream("GET", image_url) as response:
+        with httpx.Client(
+            timeout=15.0, follow_redirects=True, max_redirects=OCR_MAX_REDIRECTS
+        ) as client:
+            with client.stream('GET', image_url) as response:
                 response.raise_for_status()
-                content_type = (response.headers.get('content-type') or '').split(';')[0].strip().lower()
+                content_type = (
+                    (response.headers.get('content-type') or '')
+                    .split(';')[0]
+                    .strip()
+                    .lower()
+                )
                 chunks: list[bytes] = []
                 total = 0
                 for chunk in response.iter_bytes(chunk_size=65536):
                     total += len(chunk)
                     if total > OCR_MAX_REMOTE_BYTES:
-                        raise RuntimeError(f"Remote image exceeds {OCR_MAX_REMOTE_BYTES // (1024*1024)}MB limit")
+                        raise RuntimeError(
+                            f'Remote image exceeds {OCR_MAX_REMOTE_BYTES // (1024 * 1024)}MB limit'
+                        )
                     chunks.append(chunk)
                 data = b''.join(chunks)
 
-        mime_type = content_type or mimetypes.guess_type(image_url)[0] or 'image/jpeg'
+        mime_type = (
+            content_type or mimetypes.guess_type(image_url)[0] or 'image/jpeg'
+        )
         if not mime_type.startswith('image/'):
-            raise RuntimeError(f'URL does not appear to be an image: {mime_type}')
+            raise RuntimeError(
+                f'URL does not appear to be an image: {mime_type}'
+            )
         return mime_type, data
 
     def _parse_text(self, text: str) -> list[OCRIngredient]:
@@ -287,7 +340,12 @@ def _is_private_host(url: str) -> bool:
         for _, _, _, _, sockaddr in addrs:
             ip_str = sockaddr[0]
             ip = ipaddress.ip_address(ip_str)
-            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast:
+            if (
+                ip.is_private
+                or ip.is_loopback
+                or ip.is_link_local
+                or ip.is_multicast
+            ):
                 return True
         return False
     except Exception:

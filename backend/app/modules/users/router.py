@@ -6,9 +6,12 @@ from sqlalchemy.orm import Session
 from app.core.db import get_db
 from app.core.deps import get_current_user
 from app.modules.users.models import User
-from app.modules.users.schemas import ProfileSetupRequest, UserResponse, UserUpdateRequest
+from app.modules.users.schemas import (
+    ProfileSetupRequest,
+    UserResponse,
+    UserUpdateRequest,
+)
 from app.modules.users.service import complete_profile_setup, update_profile
-
 
 router = APIRouter(prefix='/users', tags=['users'])
 

@@ -6,35 +6,126 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.modules.notifications.service import create_notification
-from app.modules.routines.condition_kb import build_steps_from_condition_db, upsert_user_routine_plan
-from app.modules.routines.models import Routine, RoutineStep, RoutineStepCompletion, UserRoutinePlan
+from app.modules.routines.condition_kb import (
+    build_steps_from_condition_db,
+    upsert_user_routine_plan,
+)
+from app.modules.routines.models import (
+    Routine,
+    RoutineStep,
+    RoutineStepCompletion,
+    UserRoutinePlan,
+)
 from app.modules.routines.routine_builder import build_routine_from_problems
 from app.modules.routines.routine_llm_tips import personalize_routine_tips
 from app.modules.users.models import User
 
-
 DEFAULT_ROUTINE_TEMPLATES = {
     'morning': [
-        {'step_order': 1, 'step_name': 'Gentle Cleanser', 'step_category': 'cleanse', 'duration_seconds': 60, 'icon_name': 'cleanser'},
-        {'step_order': 2, 'step_name': 'Hydrating Toner', 'step_category': 'hydrate', 'duration_seconds': 45, 'icon_name': 'toner'},
-        {'step_order': 3, 'step_name': 'Serum', 'step_category': 'treat', 'duration_seconds': 45, 'icon_name': 'serum'},
-        {'step_order': 4, 'step_name': 'Sunscreen', 'step_category': 'protect', 'duration_seconds': 30, 'icon_name': 'sunscreen'},
+        {
+            'step_order': 1,
+            'step_name': 'Gentle Cleanser',
+            'step_category': 'cleanse',
+            'duration_seconds': 60,
+            'icon_name': 'cleanser',
+        },
+        {
+            'step_order': 2,
+            'step_name': 'Hydrating Toner',
+            'step_category': 'hydrate',
+            'duration_seconds': 45,
+            'icon_name': 'toner',
+        },
+        {
+            'step_order': 3,
+            'step_name': 'Serum',
+            'step_category': 'treat',
+            'duration_seconds': 45,
+            'icon_name': 'serum',
+        },
+        {
+            'step_order': 4,
+            'step_name': 'Sunscreen',
+            'step_category': 'protect',
+            'duration_seconds': 30,
+            'icon_name': 'sunscreen',
+        },
     ],
     'noon': [
-        {'step_order': 1, 'step_name': 'Oil Blotting / Rinse', 'step_category': 'oil_control', 'duration_seconds': 30, 'icon_name': 'toner'},
-        {'step_order': 2, 'step_name': 'Light Moisture Mist', 'step_category': 'hydrate', 'duration_seconds': 30, 'icon_name': 'toner'},
-        {'step_order': 3, 'step_name': 'Reapply Sunscreen', 'step_category': 'protect', 'duration_seconds': 30, 'icon_name': 'sunscreen'},
+        {
+            'step_order': 1,
+            'step_name': 'Oil Blotting / Rinse',
+            'step_category': 'oil_control',
+            'duration_seconds': 30,
+            'icon_name': 'toner',
+        },
+        {
+            'step_order': 2,
+            'step_name': 'Light Moisture Mist',
+            'step_category': 'hydrate',
+            'duration_seconds': 30,
+            'icon_name': 'toner',
+        },
+        {
+            'step_order': 3,
+            'step_name': 'Reapply Sunscreen',
+            'step_category': 'protect',
+            'duration_seconds': 30,
+            'icon_name': 'sunscreen',
+        },
     ],
     'afternoon': [
-        {'step_order': 1, 'step_name': 'Refresh Skin', 'step_category': 'soothing', 'duration_seconds': 30, 'icon_name': 'toner'},
-        {'step_order': 2, 'step_name': 'Barrier Support', 'step_category': 'barrier_repair', 'duration_seconds': 30, 'icon_name': 'cream'},
-        {'step_order': 3, 'step_name': 'Sun Protection Check', 'step_category': 'protect', 'duration_seconds': 30, 'icon_name': 'sunscreen'},
+        {
+            'step_order': 1,
+            'step_name': 'Refresh Skin',
+            'step_category': 'soothing',
+            'duration_seconds': 30,
+            'icon_name': 'toner',
+        },
+        {
+            'step_order': 2,
+            'step_name': 'Barrier Support',
+            'step_category': 'barrier_repair',
+            'duration_seconds': 30,
+            'icon_name': 'cream',
+        },
+        {
+            'step_order': 3,
+            'step_name': 'Sun Protection Check',
+            'step_category': 'protect',
+            'duration_seconds': 30,
+            'icon_name': 'sunscreen',
+        },
     ],
     'evening': [
-        {'step_order': 1, 'step_name': 'Makeup Remover / First Cleanse', 'step_category': 'cleanse', 'duration_seconds': 60, 'icon_name': 'oil-cleanser'},
-        {'step_order': 2, 'step_name': 'Second Cleanse', 'step_category': 'cleanse', 'duration_seconds': 60, 'icon_name': 'foam-cleanser'},
-        {'step_order': 3, 'step_name': 'Treatment Serum', 'step_category': 'treat', 'duration_seconds': 45, 'icon_name': 'serum'},
-        {'step_order': 4, 'step_name': 'Moisturizer', 'step_category': 'seal', 'duration_seconds': 30, 'icon_name': 'cream'},
+        {
+            'step_order': 1,
+            'step_name': 'Makeup Remover / First Cleanse',
+            'step_category': 'cleanse',
+            'duration_seconds': 60,
+            'icon_name': 'oil-cleanser',
+        },
+        {
+            'step_order': 2,
+            'step_name': 'Second Cleanse',
+            'step_category': 'cleanse',
+            'duration_seconds': 60,
+            'icon_name': 'foam-cleanser',
+        },
+        {
+            'step_order': 3,
+            'step_name': 'Treatment Serum',
+            'step_category': 'treat',
+            'duration_seconds': 45,
+            'icon_name': 'serum',
+        },
+        {
+            'step_order': 4,
+            'step_name': 'Moisturizer',
+            'step_category': 'seal',
+            'duration_seconds': 30,
+            'icon_name': 'cream',
+        },
     ],
 }
 
@@ -86,7 +177,9 @@ def _as_aware(value: datetime | None) -> datetime | None:
     return value.astimezone(timezone.utc)
 
 
-def _routine_needs_latest_analysis_sync(db: Session, user: User, routine: Routine) -> bool:
+def _routine_needs_latest_analysis_sync(
+    db: Session, user: User, routine: Routine
+) -> bool:
     latest_analysis = _latest_analysis_for_user(db, user)
     if not latest_analysis:
         return False
@@ -96,7 +189,11 @@ def _routine_needs_latest_analysis_sync(db: Session, user: User, routine: Routin
     plan_generated_at = _as_aware(plan.generated_at) if plan else None
     if not routine_updated_at or not analyzed_at:
         return False
-    return routine_updated_at < analyzed_at or not plan or (plan_generated_at is not None and plan_generated_at < analyzed_at)
+    return (
+        routine_updated_at < analyzed_at
+        or not plan
+        or (plan_generated_at is not None and plan_generated_at < analyzed_at)
+    )
 
 
 def get_active_routine_synced(db: Session, user: User) -> dict:
@@ -106,7 +203,9 @@ def get_active_routine_synced(db: Session, user: User) -> dict:
         routines = ensure_default_routines(db, user)
         routine = routines[0] if routines else None
     if not routine:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='No active routine')
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail='No active routine'
+        )
     if _routine_needs_latest_analysis_sync(db, user, routine):
         return regenerate_routine(db, user, routine.id)
     return get_routine_detail(db, user, routine.id)
@@ -155,9 +254,15 @@ def ensure_default_routines(db: Session, user: User) -> list[Routine]:
 
 
 def get_routine(db: Session, user: User, routine_id: str) -> Routine:
-    routine = db.query(Routine).filter(Routine.id == routine_id, Routine.user_id == user.id).first()
+    routine = (
+        db.query(Routine)
+        .filter(Routine.id == routine_id, Routine.user_id == user.id)
+        .first()
+    )
     if not routine:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Routine not found')
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail='Routine not found'
+        )
     return routine
 
 
@@ -175,7 +280,9 @@ def get_routine_detail(db: Session, user: User, routine_id: str) -> dict:
         .filter(
             RoutineStepCompletion.user_id == user.id,
             RoutineStepCompletion.completed_on == today,
-            RoutineStepCompletion.routine_step_id.in_([step.id for step in steps] or ['']),
+            RoutineStepCompletion.routine_step_id.in_(
+                [step.id for step in steps] or ['']
+            ),
         )
         .all()
     )
@@ -186,7 +293,9 @@ def get_routine_detail(db: Session, user: User, routine_id: str) -> dict:
         step_responses.append(step)
     total_steps = len(steps)
     completed_steps = len(completed_ids)
-    progress_pct = round((completed_steps / total_steps) * 100, 2) if total_steps else 0.0
+    progress_pct = (
+        round((completed_steps / total_steps) * 100, 2) if total_steps else 0.0
+    )
     return {
         'routine': routine,
         'steps': step_responses,
@@ -201,7 +310,9 @@ def activate_routine(db: Session, user: User, routine_id: str) -> dict:
     routine = get_routine(db, user, routine_id)
 
     # Deactivate all user's routines
-    db.query(Routine).filter(Routine.user_id == user.id).update({'is_active': False})
+    db.query(Routine).filter(Routine.user_id == user.id).update(
+        {'is_active': False}
+    )
 
     # Activate the target routine
     routine.is_active = True
@@ -212,11 +323,25 @@ def activate_routine(db: Session, user: User, routine_id: str) -> dict:
     return get_routine_detail(db, user, routine_id)
 
 
-def complete_step(db: Session, user: User, routine_id: str, step_id: str, completed_on: date | None = None, notes: str | None = None) -> RoutineStepCompletion:
+def complete_step(
+    db: Session,
+    user: User,
+    routine_id: str,
+    step_id: str,
+    completed_on: date | None = None,
+    notes: str | None = None,
+) -> RoutineStepCompletion:
     routine = get_routine(db, user, routine_id)
-    step = db.query(RoutineStep).filter(RoutineStep.id == step_id, RoutineStep.routine_id == routine.id).first()
+    step = (
+        db.query(RoutineStep)
+        .filter(RoutineStep.id == step_id, RoutineStep.routine_id == routine.id)
+        .first()
+    )
     if not step:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Routine step not found')
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail='Routine step not found',
+        )
     target_day = completed_on or datetime.now(timezone.utc).date()
     completion = (
         db.query(RoutineStepCompletion)
@@ -229,7 +354,12 @@ def complete_step(db: Session, user: User, routine_id: str, step_id: str, comple
     )
     if completion:
         return completion
-    completion = RoutineStepCompletion(user_id=user.id, routine_step_id=step.id, completed_on=target_day, notes=notes)
+    completion = RoutineStepCompletion(
+        user_id=user.id,
+        routine_step_id=step.id,
+        completed_on=target_day,
+        notes=notes,
+    )
     db.add(completion)
     db.commit()
     db.refresh(completion)
@@ -245,16 +375,22 @@ def regenerate_routine(db: Session, user: User, routine_id: str) -> dict:
     problems = _analysis_problems(latest_analysis)
 
     # Build routine from DB-backed condition KB first; fall back to legacy in-code KB.
-    condition, steps = build_steps_from_condition_db(db, problems, routine.routine_type)
+    condition, steps = build_steps_from_condition_db(
+        db, problems, routine.routine_type
+    )
     if not steps:
-        am_steps, pm_steps = build_routine_from_problems(problems, user.skin_type)
+        am_steps, pm_steps = build_routine_from_problems(
+            problems, user.skin_type
+        )
         steps = am_steps if routine.routine_type == 'morning' else pm_steps
 
     # Only let the LLM rewrite legacy fallback routines.
     # DB-backed condition KB already contains structured step instructions.
     problem_names = [p[0] for p in problems]
     if not condition:
-        steps = personalize_routine_tips(steps, user.skin_type, problem_names, routine.routine_type)
+        steps = personalize_routine_tips(
+            steps, user.skin_type, problem_names, routine.routine_type
+        )
     steps = sorted(
         steps,
         key=lambda step: (
@@ -267,22 +403,25 @@ def regenerate_routine(db: Session, user: User, routine_id: str) -> dict:
     # Delete existing steps and persist new ones
     db.query(RoutineStep).filter(RoutineStep.routine_id == routine_id).delete()
     for index, step_data in enumerate(steps, start=1):
-        db.add(RoutineStep(
-            routine_id=routine.id,
-            step_order=index,
-            step_name=step_data.get('step_name') or step_data['category'].replace('_', ' ').title(),
-            step_category=step_data['category'],
-            description=step_data['description'],
-            duration_seconds=step_data.get('duration_sec', 60),
-            tips=None,
-            frequency_note=step_data.get('frequency_note'),
-            caution_note=step_data.get('caution_note'),
-            product_note=step_data.get('product_note'),
-        ))
+        db.add(
+            RoutineStep(
+                routine_id=routine.id,
+                step_order=index,
+                step_name=step_data.get('step_name')
+                or step_data['category'].replace('_', ' ').title(),
+                step_category=step_data['category'],
+                description=step_data['description'],
+                duration_seconds=step_data.get('duration_sec', 60),
+                tips=None,
+                frequency_note=step_data.get('frequency_note'),
+                caution_note=step_data.get('caution_note'),
+                product_note=step_data.get('product_note'),
+            )
+        )
 
     routine.is_ai_generated = True
     if condition:
-        routine.name = f"Lộ trình cho {condition.condition_vi}"
+        routine.name = f'Lộ trình cho {condition.condition_vi}'
     db.add(routine)
     db.commit()
     return get_routine_detail(db, user, routine_id)

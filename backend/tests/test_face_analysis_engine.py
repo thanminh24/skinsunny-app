@@ -1,6 +1,10 @@
 from datetime import datetime, timezone
 
-from app.modules.captures.analysis_engine import FaceAnalysisArtifacts, LocalFaceAnalyzer, build_analysis_payload
+from app.modules.captures.analysis_engine import (
+    FaceAnalysisArtifacts,
+    LocalFaceAnalyzer,
+    build_analysis_payload,
+)
 from app.modules.captures.models import SkinCapture
 from app.modules.users.models import User
 

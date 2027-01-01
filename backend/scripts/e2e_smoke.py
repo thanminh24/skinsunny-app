@@ -33,9 +33,14 @@ def main() -> None:
         'auth.login',
         'post',
         '/api/v1/auth/login',
-        json={'email': 'demo@skinsunny.app', 'password': settings.demo_password},
+        json={
+            'email': 'demo@skinsunny.app',
+            'password': settings.demo_password,
+        },
     )
-    token = login.json().get('access_token') if login.status_code == 200 else None
+    token = (
+        login.json().get('access_token') if login.status_code == 200 else None
+    )
     headers = {'Authorization': f'Bearer {token}'} if token else {}
 
     # GET endpoints
@@ -52,8 +57,14 @@ def main() -> None:
         ('products.list', '/api/v1/products'),
         ('chat.sessions', '/api/v1/chat/sessions'),
         ('billing.coins', '/api/v1/billing/coins/summary'),
-        ('billing.subscription.current', '/api/v1/billing/subscriptions/current'),
-        ('billing.subscription.history', '/api/v1/billing/subscriptions/history'),
+        (
+            'billing.subscription.current',
+            '/api/v1/billing/subscriptions/current',
+        ),
+        (
+            'billing.subscription.history',
+            '/api/v1/billing/subscriptions/history',
+        ),
         ('notifications.list', '/api/v1/notifications'),
     ]:
         record(name, 'get', url, headers=headers)
@@ -71,8 +82,16 @@ def main() -> None:
         'surveys.submit',
         'post',
         '/api/v1/surveys',
-        json={'answers': {'satisfaction': 4, 'routine_follow': 3, 'skin_concern': 'thâm',
-                          'improvement': 'đang ổn', 'product_reaction': 'không có', 'note': None}},
+        json={
+            'answers': {
+                'satisfaction': 4,
+                'routine_follow': 3,
+                'skin_concern': 'thâm',
+                'improvement': 'đang ổn',
+                'product_reaction': 'không có',
+                'note': None,
+            }
+        },
         headers=headers,
     )
 

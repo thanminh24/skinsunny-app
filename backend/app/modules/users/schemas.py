@@ -5,17 +5,20 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr, field_validator
 
-
-PHONE_PATTERN = re.compile(r"^\+?[0-9][0-9\s().-]{7,18}[0-9]$")
+PHONE_PATTERN = re.compile(r'^\+?[0-9][0-9\s().-]{7,18}[0-9]$')
 
 
 def _validate_phone(value: str | None) -> str | None:
     if value is None or not value.strip():
         return value
     normalized = value.strip()
-    digits = re.sub(r"\D", "", normalized)
-    if len(digits) < 9 or len(digits) > 15 or not PHONE_PATTERN.match(normalized):
-        raise ValueError("Số điện thoại không hợp lệ")
+    digits = re.sub(r'\D', '', normalized)
+    if (
+        len(digits) < 9
+        or len(digits) > 15
+        or not PHONE_PATTERN.match(normalized)
+    ):
+        raise ValueError('Số điện thoại không hợp lệ')
     return normalized
 
 
@@ -36,7 +39,7 @@ class UserResponse(BaseModel):
     is_active: bool
     is_email_verified: bool
     onboarding_completed: bool
-    plan_type: str = "trial"
+    plan_type: str = 'trial'
     plan_started_at: datetime | None = None
     plan_expires_at: datetime | None = None
     plan_days_remaining: int = 0
@@ -68,7 +71,7 @@ class UserUpdateRequest(BaseModel):
     skin_types: list[str] | None = None
     skin_concerns: list[str] | None = None
 
-    @field_validator("phone")
+    @field_validator('phone')
     @classmethod
     def validate_phone(cls, value: str | None) -> str | None:
         return _validate_phone(value)

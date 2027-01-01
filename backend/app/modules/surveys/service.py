@@ -19,7 +19,7 @@ def _normalize_skin_types(value) -> list[str]:
 
 
 def _sync_user_skin_types_from_answers(user: User, answers: dict) -> None:
-    skin_types = _normalize_skin_types(answers.get("skin_types"))
+    skin_types = _normalize_skin_types(answers.get('skin_types'))
     if not skin_types:
         return
     user.skin_types = skin_types
@@ -28,7 +28,7 @@ def _sync_user_skin_types_from_answers(user: User, answers: dict) -> None:
 
 def _get_week_label() -> str:
     now = datetime.now(timezone.utc)
-    return now.strftime("%Y-W%W")
+    return now.strftime('%Y-W%W')
 
 
 def _generate_ai_tip(answers: dict) -> str | None:
@@ -38,39 +38,43 @@ def _generate_ai_tip(answers: dict) -> str | None:
     try:
         from app.core.llm_client import chat
 
-        satisfaction = answers.get("satisfaction", 3)
-        concern = answers.get("skin_concern", "")
-        improvement = answers.get("improvement", "")
-        routine_follow = answers.get("routine_follow", 3)
-        skipped_step = answers.get("routine_steps_skipped", "")
-        lifestyle = answers.get("lifestyle_factors", [])
-        lifestyle_str = ", ".join(lifestyle) if isinstance(lifestyle, list) else str(lifestyle)
-        product_reaction = answers.get("product_reaction", "")
+        satisfaction = answers.get('satisfaction', 3)
+        concern = answers.get('skin_concern', '')
+        improvement = answers.get('improvement', '')
+        routine_follow = answers.get('routine_follow', 3)
+        skipped_step = answers.get('routine_steps_skipped', '')
+        lifestyle = answers.get('lifestyle_factors', [])
+        lifestyle_str = (
+            ', '.join(lifestyle)
+            if isinstance(lifestyle, list)
+            else str(lifestyle)
+        )
+        product_reaction = answers.get('product_reaction', '')
 
         messages = [
             {
-                "role": "system",
-                "content": (
-                    "Bạn là chuyên gia skincare. Dựa trên check-in hằng tuần của user, "
-                    "đưa ra MỘT mẹo skincare cụ thể, có thể thực hiện ngay, bằng tiếng Việt đầy đủ dấu. "
-                    "Tối đa 3 câu. Không dùng bullet, không chào hỏi. "
-                    "Tập trung vào vấn đề da, routine và yếu tố lối sống của user. "
-                    "QUAN TRỌNG: Sử dụng đầy đủ dấu tiếng Việt (tất cả thanh điệu và dấu phụ)."
+                'role': 'system',
+                'content': (
+                    'Bạn là chuyên gia skincare. Dựa trên check-in hằng tuần của user, '
+                    'đưa ra MỘT mẹo skincare cụ thể, có thể thực hiện ngay, bằng tiếng Việt đầy đủ dấu. '
+                    'Tối đa 3 câu. Không dùng bullet, không chào hỏi. '
+                    'Tập trung vào vấn đề da, routine và yếu tố lối sống của user. '
+                    'QUAN TRỌNG: Sử dụng đầy đủ dấu tiếng Việt (tất cả thanh điệu và dấu phụ).'
                 ),
             },
             {
-                "role": "user",
-                "content": (
-                    f"Hài lòng: {satisfaction}/5. Vấn đề da: {concern}. "
-                    f"Tuân thủ routine: {routine_follow}/5. Bước hay bỏ qua: {skipped_step}. "
-                    f"Yếu tố lối sống: {lifestyle_str}. Phản ứng sản phẩm: {product_reaction}. "
-                    f"Cải thiện: {improvement}."
+                'role': 'user',
+                'content': (
+                    f'Hài lòng: {satisfaction}/5. Vấn đề da: {concern}. '
+                    f'Tuân thủ routine: {routine_follow}/5. Bước hay bỏ qua: {skipped_step}. '
+                    f'Yếu tố lối sống: {lifestyle_str}. Phản ứng sản phẩm: {product_reaction}. '
+                    f'Cải thiện: {improvement}.'
                 ),
             },
         ]
         return chat(messages=messages, temperature=0.5, max_tokens=100)
     except Exception as exc:
-        logger.warning(f"Survey AI tip generation failed: {exc}")
+        logger.warning(f'Survey AI tip generation failed: {exc}')
         return None
 
 
@@ -81,7 +85,10 @@ def submit_survey(db: Session, user: User, answers: dict) -> SurveyResponse:
     # Rate limit: 1 per user per week
     existing = (
         db.query(SurveyResponse)
-        .filter(SurveyResponse.user_id == user.id, SurveyResponse.week_label == week_label)
+        .filter(
+            SurveyResponse.user_id == user.id,
+            SurveyResponse.week_label == week_label,
+        )
         .first()
     )
     if existing:

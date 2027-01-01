@@ -17,9 +17,16 @@ from app.modules.users.models import User
 
 
 def _session():
-    engine = create_engine('sqlite:///:memory:', future=True, poolclass=StaticPool, connect_args={'check_same_thread': False})
+    engine = create_engine(
+        'sqlite:///:memory:',
+        future=True,
+        poolclass=StaticPool,
+        connect_args={'check_same_thread': False},
+    )
     Base.metadata.create_all(bind=engine)
-    SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, future=True)
+    SessionLocal = sessionmaker(
+        bind=engine, autoflush=False, autocommit=False, future=True
+    )
     return SessionLocal()
 
 
@@ -58,7 +65,11 @@ def test_delete_product_is_owner_scoped() -> None:
     db.refresh(user_b)
 
     product = create_product_from_scan(
-        db, user_a, name='Delete Me', barcode='9990001112', ingredients_text='Water'
+        db,
+        user_a,
+        name='Delete Me',
+        barcode='9990001112',
+        ingredients_text='Water',
     )
 
     # User B cannot delete User A's product.

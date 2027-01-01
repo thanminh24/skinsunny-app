@@ -19,7 +19,6 @@ from app.modules.settings.service import (
 )
 from app.modules.users.models import User
 
-
 router = APIRouter(prefix='/settings', tags=['settings'])
 
 
@@ -37,7 +36,9 @@ def patch_preferences(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> PreferenceResponse:
-    return update_preferences(db, current_user, payload.model_dump(exclude_unset=True))
+    return update_preferences(
+        db, current_user, payload.model_dump(exclude_unset=True)
+    )
 
 
 @router.get('/storage', response_model=StorageQuotaResponse)

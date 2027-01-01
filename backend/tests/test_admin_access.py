@@ -1,4 +1,5 @@
 """Checks on who may open the admin pages and when demo logins exist."""
+
 from __future__ import annotations
 
 from http import HTTPStatus
@@ -103,9 +104,13 @@ def test_login_tells_the_portal_who_is_an_admin(sessions) -> None:
 
 def test_make_admin_gives_access_to_a_verified_user(sessions) -> None:
     with sessions() as db:
-        db.add(User(
-            full_name='Owner', email='owner@test.local', is_email_verified=True
-        ))
+        db.add(
+            User(
+                full_name='Owner',
+                email='owner@test.local',
+                is_email_verified=True,
+            )
+        )
         db.commit()
         make_admin(db, 'owner@test.local')
         assert db.query(User).one().is_admin is True
@@ -113,9 +118,13 @@ def test_make_admin_gives_access_to_a_verified_user(sessions) -> None:
 
 def test_make_admin_refuses_an_unverified_user(sessions) -> None:
     with sessions() as db:
-        db.add(User(
-            full_name='Guest', email='guest@test.local', is_email_verified=False
-        ))
+        db.add(
+            User(
+                full_name='Guest',
+                email='guest@test.local',
+                is_email_verified=False,
+            )
+        )
         db.commit()
         with pytest.raises(ValueError, match='verified'):
             make_admin(db, 'guest@test.local')

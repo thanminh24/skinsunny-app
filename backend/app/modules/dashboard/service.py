@@ -10,9 +10,12 @@ from app.core.llm_client import chat as llm_chat
 from app.modules.captures.models import SkinAnalysis, SkinCapture
 from app.modules.captures.service import diary_captures_query
 from app.modules.notifications.models import NotificationLog
-from app.modules.routines.models import Routine, RoutineStep, RoutineStepCompletion
+from app.modules.routines.models import (
+    Routine,
+    RoutineStep,
+    RoutineStepCompletion,
+)
 from app.modules.users.models import User
-
 
 _TIP_CACHE: dict[str, str] = {}
 
@@ -20,7 +23,15 @@ _TIP_CACHE: dict[str, str] = {}
 def _compute_capture_streak(captures: list[SkinCapture]) -> int:
     if not captures:
         return 0
-    unique_days = sorted({capture.captured_at.astimezone(timezone.utc).date() if capture.captured_at.tzinfo else capture.captured_at.date() for capture in captures}, reverse=True)
+    unique_days = sorted(
+        {
+            capture.captured_at.astimezone(timezone.utc).date()
+            if capture.captured_at.tzinfo
+            else capture.captured_at.date()
+            for capture in captures
+        },
+        reverse=True,
+    )
     streak = 0
     current = datetime.now(timezone.utc).date()
     for day in unique_days:
@@ -34,7 +45,7 @@ def _compute_capture_streak(captures: list[SkinCapture]) -> int:
 
 def get_ai_tip_of_day(user: User, latest_analysis: SkinAnalysis | None) -> str:
     """Get AI-generated daily skincare tip. Cached per user per day."""
-    cache_key = f"tip_{user.id}_{date.today().isoformat()}"
+    cache_key = f'tip_{user.id}_{date.today().isoformat()}'
     cached = _TIP_CACHE.get(cache_key)
     if cached:
         return cached
@@ -47,11 +58,11 @@ def get_ai_tip_of_day(user: User, latest_analysis: SkinAnalysis | None) -> str:
     try:
         top_problem = _get_top_problem(latest_analysis)
         prompt = (
-            f"Da {user.skin_type or 'thường'}, vấn đề chính: {top_problem}. "
-            f"Cho 1 tip skincare ngắn gọn (≤80 ký tự) bằng tiếng Việt. Chỉ trả tip, không giải thích."
+            f'Da {user.skin_type or "thường"}, vấn đề chính: {top_problem}. '
+            f'Cho 1 tip skincare ngắn gọn (≤80 ký tự) bằng tiếng Việt. Chỉ trả tip, không giải thích.'
         )
         tip = llm_chat(
-            messages=[{"role": "user", "content": prompt}],
+            messages=[{'role': 'user', 'content': prompt}],
             temperature=0.5,
             max_tokens=80,
         ).strip()
@@ -63,7 +74,11 @@ def get_ai_tip_of_day(user: User, latest_analysis: SkinAnalysis | None) -> str:
 
 
 def _get_top_problem(analysis: SkinAnalysis) -> str:
-    md = analysis.zone_breakdown.get('model_details', {}) if analysis.zone_breakdown else {}
+    md = (
+        analysis.zone_breakdown.get('model_details', {})
+        if analysis.zone_breakdown
+        else {}
+    )
     top1 = md.get('face_condition_top1', {})
     if top1:
         return list(top1.keys())[0].replace('_', ' ').title()
@@ -120,31 +135,50 @@ def home_summary(db: Session, user: User) -> dict:
         .all()
     )
     today = datetime.now(timezone.utc).date()
-    routine_payload = {'progress_pct': 0.0, 'next_step': None, 'routine_name': None}
+    routine_payload = {
+        'progress_pct': 0.0,
+        'next_step': None,
+        'routine_name': None,
+    }
     if routines:
         routine = routines[0]
-        steps = db.query(RoutineStep).filter(RoutineStep.routine_id == routine.id).order_by(RoutineStep.step_order.asc()).all()
+        steps = (
+            db.query(RoutineStep)
+            .filter(RoutineStep.routine_id == routine.id)
+            .order_by(RoutineStep.step_order.asc())
+            .all()
+        )
         completions = (
             db.query(RoutineStepCompletion)
             .filter(
                 RoutineStepCompletion.user_id == user.id,
                 RoutineStepCompletion.completed_on == today,
-                RoutineStepCompletion.routine_step_id.in_([step.id for step in steps] or ['']),
+                RoutineStepCompletion.routine_step_id.in_(
+                    [step.id for step in steps] or ['']
+                ),
             )
             .all()
         )
         completed_ids = {item.routine_step_id for item in completions}
-        next_step = next((step.step_name for step in steps if step.id not in completed_ids), None)
+        next_step = next(
+            (step.step_name for step in steps if step.id not in completed_ids),
+            None,
+        )
         routine_payload = {
             'routine_id': routine.id,
             'routine_name': routine.name,
-            'progress_pct': round((len(completed_ids) / len(steps)) * 100, 2) if steps else 0.0,
+            'progress_pct': round((len(completed_ids) / len(steps)) * 100, 2)
+            if steps
+            else 0.0,
             'next_step': next_step,
         }
 
     unread_notifications = (
         db.query(func.count(NotificationLog.id))
-        .filter(NotificationLog.user_id == user.id, NotificationLog.is_read.is_(False))
+        .filter(
+            NotificationLog.user_id == user.id,
+            NotificationLog.is_read.is_(False),
+        )
         .scalar()
         or 0
     )
