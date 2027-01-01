@@ -366,6 +366,51 @@ def complete_step(
     return completion
 
 
+def _step_fields(step_data: dict) -> dict:
+    """Maps a generated step to the columns of a routine step."""
+    category = step_data['category']
+    return {
+        'step_name': step_data.get('step_name')
+        or category.replace('_', ' ').title(),
+        'step_category': category,
+        'description': step_data['description'],
+        'duration_seconds': step_data.get('duration_sec', 60),
+        'tips': None,
+        'frequency_note': step_data.get('frequency_note'),
+        'caution_note': step_data.get('caution_note'),
+        'product_note': step_data.get('product_note'),
+    }
+
+
+def _replace_steps(db: Session, routine: Routine, steps: list[dict]) -> None:
+    """Writes the new steps and keeps the rows of steps that stay.
+
+    A kept row keeps its completions, so a new scan does not clear the ticks.
+    Old positions turn negative first, because a position must be unique
+    within a routine.
+    """
+    old: dict[tuple, list[RoutineStep]] = {}
+    for step in (
+        db.query(RoutineStep)
+        .filter(RoutineStep.routine_id == routine.id)
+        .order_by(RoutineStep.step_order.asc())
+    ):
+        old.setdefault((step.step_name, step.step_category), []).append(step)
+        step.step_order = -step.step_order
+    db.flush()
+    for index, step_data in enumerate(steps, start=1):
+        fields = _step_fields(step_data)
+        same = old.get((fields['step_name'], fields['step_category']))
+        step = same.pop(0) if same else RoutineStep(routine_id=routine.id)
+        step.step_order = index
+        for name, value in fields.items():
+            setattr(step, name, value)
+        db.add(step)
+    for leftovers in old.values():
+        for step in leftovers:
+            db.delete(step)
+
+
 def regenerate_routine(db: Session, user: User, routine_id: str) -> dict:
     """Regenerate routine from knowledge base based on latest skin analysis."""
     routine = get_routine(db, user, routine_id)
@@ -400,24 +445,7 @@ def regenerate_routine(db: Session, user: User, routine_id: str) -> dict:
     )
     upsert_user_routine_plan(db, user, condition, routine.routine_type, steps)
 
-    # Delete existing steps and persist new ones
-    db.query(RoutineStep).filter(RoutineStep.routine_id == routine_id).delete()
-    for index, step_data in enumerate(steps, start=1):
-        db.add(
-            RoutineStep(
-                routine_id=routine.id,
-                step_order=index,
-                step_name=step_data.get('step_name')
-                or step_data['category'].replace('_', ' ').title(),
-                step_category=step_data['category'],
-                description=step_data['description'],
-                duration_seconds=step_data.get('duration_sec', 60),
-                tips=None,
-                frequency_note=step_data.get('frequency_note'),
-                caution_note=step_data.get('caution_note'),
-                product_note=step_data.get('product_note'),
-            )
-        )
+    _replace_steps(db, routine, steps)
 
     routine.is_ai_generated = True
     routine.updated_at = datetime.now(timezone.utc)

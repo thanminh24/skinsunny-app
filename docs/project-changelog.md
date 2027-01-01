@@ -5,7 +5,7 @@
 ### Fixed
 - Deleting photos or an account now removes the rows and the files.
 - Validation errors are shown as text; before, they blanked the page.
-- Routine ticks stay after a second scan, and streaks count past two days.
+- Routine ticks stay after a second scan, for every step that is still in the new routine, and streaks count past two days.
 - Ingredient conflicts come from the knowledge base; the table behind them was empty. Ingredients without data are no longer shown as safe.
 - E-mail and notification settings, and the two weekly surveys, no longer overwrite each other.
 - Security headers reach every page.
