@@ -15,7 +15,6 @@ from app.modules.routines.models import Routine, RoutineStep, RoutineStepComplet
 from app.modules.surveys.models import SurveyResponse
 from app.modules.users.models import User
 
-DEMO_EMAIL = 'demo@skinsunny.app'
 
 UX_KEYS = {'analysis_ease', 'result_understanding', 'routine_usefulness', 'routine_completion', 'satisfaction_score', 'return_intention'}
 
@@ -134,9 +133,9 @@ def _routine_completion_rate(db: Session, today: datetime.date, cutoff_date: dat
 
 
 def _growth_stats(db: Session) -> dict:
-    total_registered = db.query(User).filter(User.email != DEMO_EMAIL).count()
-    paid_users = db.query(User).filter(User.email != DEMO_EMAIL, User.plan_type == 'pro').count()
-    free_users = db.query(User).filter(User.email != DEMO_EMAIL, User.plan_type.notin_(['pro', 'admin'])).count()
+    total_registered = db.query(User).filter(User.is_admin.is_(False)).count()
+    paid_users = db.query(User).filter(User.is_admin.is_(False), User.plan_type == 'pro').count()
+    free_users = db.query(User).filter(User.is_admin.is_(False), User.plan_type.notin_(['pro', 'admin'])).count()
     conversion_base = paid_users + free_users
     conversion_rate = round((paid_users / conversion_base * 100), 1) if conversion_base > 0 else 0.0
     total_access = db.query(func.coalesce(func.sum(AdminAccessEvent.count_value), 0)).scalar() or 0

@@ -80,11 +80,15 @@ Files stored under `UPLOAD_DIR`, served from `/media`.
 python -m pytest -q
 ```
 
-Demo account after seeding:
+Demo accounts are refused in production. To open the admin pages, register
+and verify a normal account, then run:
 
+```bash
+python -m app.make_admin you@example.com
 ```
-demo@skinsunny.app / Password123!
-```
+
+A database seeded by an older version may still hold `demo@skinsunny.app` and
+`trial@skinsunny.app` with a password that was public. Delete both.
 
 ## 7. Temporary registration bypass (SMTP outage)
 

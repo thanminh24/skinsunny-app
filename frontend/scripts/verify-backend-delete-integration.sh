@@ -8,7 +8,7 @@ set -euo pipefail
 
 API_BASE="${API_BASE_URL:-http://localhost:5173}"
 DEMO_EMAIL="${DEMO_EMAIL:-demo@skinsunny.app}"
-DEMO_PASS="${DEMO_PASS:-Password123!}"
+DEMO_PASS="${DEMO_PASS:?Set DEMO_PASS to the value of DEMO_PASSWORD}"
 PASSED=0
 FAILED=0
 

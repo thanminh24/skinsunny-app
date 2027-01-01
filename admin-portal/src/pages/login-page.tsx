@@ -2,8 +2,6 @@ import { useState } from "react";
 import { apiClient, saveToken } from "../lib/api-client";
 import type { LoginResponse } from "../lib/api-types";
 
-const DEMO_EMAIL = "demo@skinsunny.app";
-
 interface Props {
   onLogin: () => void;
 }
@@ -19,16 +17,11 @@ export function LoginPage({ onLogin }: Props) {
     e.preventDefault();
     setError("");
 
-    if (email !== DEMO_EMAIL) {
-      setError("Chỉ tài khoản demo được phép truy cập trang này.");
-      return;
-    }
-
     setLoading(true);
     try {
       const { data } = await apiClient.post<LoginResponse>("/auth/login", { email, password });
-      if (data.user.email !== DEMO_EMAIL) {
-        setError("Chỉ tài khoản demo được phép truy cập trang này.");
+      if (!data.user.is_admin) {
+        setError("Chỉ tài khoản quản trị được phép truy cập trang này.");
         return;
       }
       saveToken(data.access_token);
@@ -148,7 +141,7 @@ export function LoginPage({ onLogin }: Props) {
               Đăng nhập
             </h2>
             <p style={{ fontSize: 14, color: "rgba(0,0,0,0.50)", marginBottom: 36 }}>
-              Chỉ dành cho tài khoản demo được uỷ quyền
+              Chỉ dành cho tài khoản quản trị
             </p>
 
             <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 20 }}>
@@ -158,7 +151,7 @@ export function LoginPage({ onLogin }: Props) {
                   type="email"
                   value={email}
                   onChange={e => setEmail(e.target.value)}
-                  placeholder="demo@skinsunny.app"
+                  placeholder="email@example.com"
                   required
                   style={inputStyle}
                   className="admin-input"

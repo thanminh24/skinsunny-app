@@ -134,7 +134,7 @@ async function api(path, opts={}) {
 function renderAuth() {
   return `
     <div class="card"><h3>Login</h3>
-      <input id="loginEmail" placeholder="Email" value="demo@skinsunny.app">
+      <input id="loginEmail" placeholder="Email">
       <input id="loginPass" type="password" placeholder="Password" value="password123">
       <button class="btn-primary" onclick="doLogin()">Login</button>
       ${token ? '<p style="color:#6ee7b7;margin-top:8px">✅ Logged in</p>' : ''}

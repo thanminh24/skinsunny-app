@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from app.core.config import settings
 from app.database.init_db import init_db
 from app.main import app
 from app.seed import seed
@@ -32,7 +33,7 @@ def main() -> None:
         'auth.login',
         'post',
         '/api/v1/auth/login',
-        json={'email': 'demo@skinsunny.app', 'password': 'password123'},
+        json={'email': 'demo@skinsunny.app', 'password': settings.demo_password},
     )
     token = login.json().get('access_token') if login.status_code == 200 else None
     headers = {'Authorization': f'Bearer {token}'} if token else {}

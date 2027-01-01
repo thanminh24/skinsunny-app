@@ -56,14 +56,19 @@ docker compose up --build
 | Backend API | `http://localhost:5173/api/v1/` |
 | Media files | `http://localhost:5173/media/` |
 
-On first start the backend automatically runs `alembic upgrade head` and seeds the demo account.
+On first start the backend automatically runs `alembic upgrade head` and loads the routine table.
 
 ### Demo Accounts
 
-| Role | Email | Password | Access |
-|------|-------|----------|--------|
-| Admin (full access + dashboard) | `demo@skinsunny.app` | `Password123!` | Admin panel at `/skinsunny-panel` |
-| Trial (full access, no admin) | `trial@skinsunny.app` | `Password123!` | All features, unlimited duration |
+Demo logins are off. For local use, add these to the backend settings:
+
+```
+DEMO_ACCOUNTS_ENABLED=true
+DEMO_PASSWORD=choose-one
+```
+
+The next start creates `demo@skinsunny.app` (admin) and `trial@skinsunny.app`.
+The server refuses to start with them in production.
 
 ---
 

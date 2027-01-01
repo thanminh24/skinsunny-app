@@ -73,7 +73,7 @@ def test_me_endpoint_returns_user() -> None:
 
 def test_demo_account_exists_in_postgres() -> None:
     """Seed should have created demo@skinsunny.app in PostgreSQL."""
-    token = _login("demo@skinsunny.app", "Password123!")
+    token = _login("demo@skinsunny.app", os.environ["DEMO_PASSWORD"])
     assert len(token) > 20
 
 

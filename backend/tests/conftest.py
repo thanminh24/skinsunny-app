@@ -20,6 +20,8 @@ _TEST_DB_PATH.unlink(missing_ok=True)
 os.environ["DATABASE_URL"] = f"sqlite:///{_TEST_DB_PATH}"
 os.environ.setdefault("APP_ENV", "testing")
 os.environ["OPENROUTER_ENABLED"] = "false"
+os.environ["DEMO_ACCOUNTS_ENABLED"] = "true"
+os.environ["DEMO_PASSWORD"] = "Password123!"
 os.environ["VLM_OCR_PROVIDER"] = "mock"
 
 

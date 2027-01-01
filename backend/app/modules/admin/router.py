@@ -1,27 +1,21 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
-from app.core.deps import get_current_user
-from app.modules.admin.metrics import DEMO_EMAIL, build_status_report, build_ux_analytics
+from app.core.deps import get_admin_user
+from app.modules.admin.metrics import build_status_report, build_ux_analytics
 from app.modules.billing.models import Subscription, SubscriptionPayment
 from app.modules.users.models import User
 
 router = APIRouter(prefix='/admin', tags=['admin'])
 
 
-def _require_demo(current_user: User = Depends(get_current_user)) -> User:
-    if current_user.email != DEMO_EMAIL:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail='Access restricted to demo account')
-    return current_user
-
-
 @router.get('/ux-analytics')
 def get_ux_analytics(
     db: Session = Depends(get_db),
-    current_user: User = Depends(_require_demo),
+    current_user: User = Depends(get_admin_user),
 ) -> dict:
     return build_ux_analytics(db)
 
@@ -29,7 +23,7 @@ def get_ux_analytics(
 @router.get('/status-report')
 def get_status_report(
     db: Session = Depends(get_db),
-    current_user: User = Depends(_require_demo),
+    current_user: User = Depends(get_admin_user),
 ) -> dict:
     return build_status_report(db)
 
@@ -37,7 +31,7 @@ def get_status_report(
 @router.get('/payments')
 def get_payments(
     db: Session = Depends(get_db),
-    current_user: User = Depends(_require_demo),
+    current_user: User = Depends(get_admin_user),
 ) -> list[dict]:
     rows = (
         db.query(
@@ -48,7 +42,10 @@ def get_payments(
             SubscriptionPayment.transaction_ref,
         )
         .join(User, SubscriptionPayment.user_id == User.id)
-        .join(Subscription, SubscriptionPayment.subscription_id == Subscription.id)
+        .join(
+            Subscription,
+            SubscriptionPayment.subscription_id == Subscription.id,
+        )
         .order_by(SubscriptionPayment.paid_at.desc())
         .all()
     )

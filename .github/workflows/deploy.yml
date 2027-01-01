@@ -1,9 +1,7 @@
 name: Build & Deploy
 
 on:
-  push:
-    branches: [main]
-  workflow_dispatch:  # allows manual trigger from GitHub Actions tab
+  workflow_dispatch:
 
 env:
   IMAGE_OWNER: ${{ github.repository_owner }}

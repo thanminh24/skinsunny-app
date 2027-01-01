@@ -148,6 +148,7 @@ class TestProductionConfigGuards:
             debug=False,
             expose_otp_preview=False,
             require_email_verification=False,
+            demo_accounts_enabled=False,
         )
         with caplog.at_level(logging.WARNING):
             settings.assert_production_secrets()

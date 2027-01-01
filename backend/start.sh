@@ -414,7 +414,7 @@ if [ $ALEMBIC_CHECK_EXIT -ne 0 ]; then
 fi
 echo "Schema in sync."
 
-# ── seed demo data ────────────────────────────────────────────────────────────
+# ── load reference data ────────────────────────────────────────────────────────────
 echo "Seeding..."
 python -m app.seed
 

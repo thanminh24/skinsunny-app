@@ -47,6 +47,8 @@ class Settings(BaseSettings):
     otp_expire_minutes: int = 10
     require_email_verification: bool = True
     expose_otp_preview: bool = False
+    demo_accounts_enabled: bool = False
+    demo_password: str | None = None
     smtp_host: str | None = None
     smtp_port: int = 587
     smtp_username: str | None = None
@@ -93,6 +95,7 @@ class Settings(BaseSettings):
         'sql_echo',
         'require_email_verification',
         'expose_otp_preview',
+        'demo_accounts_enabled',
         'smtp_use_tls',
         mode='before',
     )
@@ -125,6 +128,10 @@ class Settings(BaseSettings):
             logging.getLogger(__name__).warning(
                 'REQUIRE_EMAIL_VERIFICATION=false: registration email verification is temporarily bypassed'
             )
+        if self.demo_accounts_enabled and not self.demo_password:
+            raise RuntimeError(
+                'DEMO_PASSWORD must be set when DEMO_ACCOUNTS_ENABLED is true'
+            )
         if self.app_env == 'production':
             if self.secret_key == 'change-this-secret-in-production':
                 raise RuntimeError('SECRET_KEY must be set to a secure random value in production')
@@ -132,6 +139,10 @@ class Settings(BaseSettings):
                 raise RuntimeError('EXPOSE_OTP_PREVIEW must be false in production')
             if self.debug:
                 raise RuntimeError('DEBUG must be false in production')
+            if self.demo_accounts_enabled:
+                raise RuntimeError(
+                    'DEMO_ACCOUNTS_ENABLED must be false in production'
+                )
 
 
 settings = Settings()
