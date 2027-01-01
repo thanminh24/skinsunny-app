@@ -66,10 +66,7 @@ def create_pending_subscription(
         )
         existing = (
             db.query(Subscription)
-            .filter(
-                Subscription.payment_method == str(numeric_code),
-                Subscription.status.in_(['pending_payment', 'active']),
-            )
+            .filter(Subscription.payment_method == str(numeric_code))
             .first()
         )
         if not existing:
@@ -112,10 +109,24 @@ def create_pending_subscription(
     return subscription, checkout_url
 
 
+def _paid_until(active: list[Subscription], now: datetime) -> datetime:
+    """Returns when the time already paid for ends, or now if none is left."""
+    ends = [now]
+    for item in active:
+        if item.expires_at is None:
+            continue
+        end = item.expires_at
+        ends.append(end if end.tzinfo else end.replace(tzinfo=timezone.utc))
+    return max(ends)
+
+
 def activate_subscription_from_payment(
     db: Session, subscription_id: str, amount: int, transaction_ref: str
 ) -> Subscription:
-    """Activate a subscription after payment confirmation."""
+    """Activate a subscription after payment confirmation.
+
+    Days left on the current plan are added to the new one.
+    """
     subscription = (
         db.query(Subscription)
         .filter(Subscription.id == subscription_id)
@@ -128,14 +139,15 @@ def activate_subscription_from_payment(
     if subscription.status == 'active':
         return subscription
 
-    if subscription.status != 'pending_payment':
+    if not subscription.awaits_payment:
         raise ValueError(
-            f'Subscription not in pending_payment state: {subscription.status}'
+            f'Subscription does not wait for payment: {subscription.status}'
         )
 
     if amount < subscription.price_vnd:
         raise ValueError(f'Underpayment: {amount} < {subscription.price_vnd}')
 
+    user = db.get(User, subscription.user_id, with_for_update=True)
     active_subscriptions = (
         db.query(Subscription)
         .filter(
@@ -145,13 +157,16 @@ def activate_subscription_from_payment(
         )
         .all()
     )
+    now = datetime.now(timezone.utc)
+    paid_until = _paid_until(active_subscriptions, now)
     for item in active_subscriptions:
         item.status = 'cancelled'
-        item.cancelled_at = datetime.now(timezone.utc)
+        item.cancelled_at = now
         db.add(item)
 
     subscription.status = 'active'
-    subscription.started_at = datetime.now(timezone.utc)
+    subscription.cancelled_at = None
+    subscription.started_at = now
     duration_days = PLAN_DURATION_DAYS.get(
         (subscription.plan_type, subscription.billing_cycle)
     )
@@ -159,16 +174,13 @@ def activate_subscription_from_payment(
         raise ValueError(
             f'Unsupported billing cycle: {subscription.billing_cycle}'
         )
-    subscription.expires_at = subscription.started_at + timedelta(
-        days=duration_days
-    )
+    subscription.expires_at = paid_until + timedelta(days=duration_days)
 
-    user = db.get(User, subscription.user_id)
     if user:
         user.plan_type = subscription.plan_type
         user.plan_started_at = subscription.started_at
         user.plan_expires_at = subscription.expires_at
-        user.plan_days_remaining = duration_days
+        user.plan_days_remaining = subscription.days_remaining
         db.add(user)
 
     payment_record = SubscriptionPayment(

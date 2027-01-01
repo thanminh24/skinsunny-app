@@ -165,7 +165,7 @@ def _activate_order(db: Session, order_code: str, amount: int) -> None:
             'PayOS webhook: no subscription found for orderCode=%s', order_code
         )
         return
-    if sub.status != 'pending_payment':
+    if not sub.awaits_payment:
         logger.info(
             'PayOS webhook: subscription %s already %s; ignoring',
             sub.id,
@@ -245,7 +245,7 @@ def _order_subscription(
         raise HTTPException(
             status_code=404, detail='Subscription not found for this order'
         )
-    if sub.status not in ('active', 'pending_payment'):
+    if sub.status != 'active' and not sub.awaits_payment:
         raise HTTPException(
             status_code=400,
             detail=f'Subscription in unexpected state: {sub.status}',

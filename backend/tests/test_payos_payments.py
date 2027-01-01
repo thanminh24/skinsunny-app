@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 import pytest
@@ -11,12 +11,15 @@ from fastapi.testclient import TestClient
 from app.core.db import SessionLocal
 from app.database.init_db import init_db
 from app.main import app
-from app.modules.billing import payos_client
+from app.modules.billing import payos_client, subscription_manager
 from app.modules.billing.models import PayOSWebhookLog, Subscription
+from scripts import reconcile_pending_payos_payments
 from tests.test_user_data_removal import make_user
 
 PRICE = 99000
 WEBHOOK = '/api/v1/billing/webhooks/payos'
+INITIATE = '/api/v1/billing/subscriptions/initiate'
+CURRENT = '/api/v1/billing/subscriptions/current'
 VERIFY = '/api/v1/billing/subscriptions/verify'
 
 
@@ -31,9 +34,13 @@ def client(monkeypatch):
     return TestClient(app)
 
 
-def add_order(status: str = 'pending_payment') -> tuple[str, dict]:
+def add_order(
+    status: str = 'pending_payment', user_id: str | None = None
+) -> tuple[str, dict]:
     """Stores a subscription that waits for a payment."""
-    user_id, _, headers = make_user()
+    headers: dict = {}
+    if user_id is None:
+        user_id, _, headers = make_user()
     order = str(uuid4().int)[:12]
     with SessionLocal() as db:
         db.add(
@@ -50,6 +57,14 @@ def add_order(status: str = 'pending_payment') -> tuple[str, dict]:
         )
         db.commit()
     return order, headers
+
+
+def end_plan(order: str) -> None:
+    """Marks an order as a plan that had started before it was cancelled."""
+    with SessionLocal() as db:
+        sub = db.query(Subscription).filter_by(payment_method=order).one()
+        sub.expires_at = datetime.now(timezone.utc) + timedelta(days=5)
+        db.commit()
 
 
 def message(order: str, **changes) -> dict:
@@ -125,5 +140,70 @@ def test_return_from_payment_checks_the_order(client, monkeypatch):
     _, _, other = make_user()
     assert client.post(VERIFY, headers=other, json=body).status_code == 404
     order, headers = add_order('cancelled')
+    end_plan(order)
     body = {'order_code': order}
     assert client.post(VERIFY, headers=headers, json=body).status_code == 400
+
+
+def test_paying_a_replaced_checkout_still_gives_the_plan(client, monkeypatch):
+    monkeypatch.setattr(
+        subscription_manager,
+        'create_payment_link',
+        lambda **_: ('https://pay.example.com', 'link'),
+    )
+    first, headers = add_order()
+    body = {'plan_type': 'pro', 'billing_cycle': '1month'}
+    second = client.post(INITIATE, headers=headers, json=body).json()
+    assert state(first) == ('cancelled', [])
+    client.post(WEBHOOK, json=message(first))
+    assert state(first) == ('active', [True])
+    assert state(second['order_code'])[0] == 'pending_payment'
+
+
+def test_late_message_does_not_restart_an_ended_plan(client):
+    order, _ = add_order('cancelled')
+    end_plan(order)
+    client.post(WEBHOOK, json=message(order))
+    assert state(order)[0] == 'cancelled'
+
+
+def test_early_renewal_keeps_the_days_left(client):
+    order, headers = add_order()
+    client.post(WEBHOOK, json=message(order))
+    with SessionLocal() as db:
+        sub = db.query(Subscription).filter_by(payment_method=order).one()
+        user_id = sub.user_id
+        sub.expires_at = datetime.now(timezone.utc) + timedelta(days=200)
+        db.commit()
+    renewal = add_order(user_id=user_id)[0]
+    client.post(WEBHOOK, json=message(renewal))
+    current = client.get(CURRENT, headers=headers).json()
+    assert current['days_remaining'] == 230
+
+
+def test_renewal_after_the_end_starts_today(client):
+    order, headers = add_order()
+    client.post(WEBHOOK, json=message(order))
+    with SessionLocal() as db:
+        sub = db.query(Subscription).filter_by(payment_method=order).one()
+        user_id = sub.user_id
+        sub.expires_at = datetime.now(timezone.utc) - timedelta(days=3)
+        db.commit()
+    renewal = add_order(user_id=user_id)[0]
+    client.post(WEBHOOK, json=message(renewal))
+    current = client.get(CURRENT, headers=headers).json()
+    assert current['days_remaining'] == 30
+
+
+def test_repair_finds_a_paid_checkout_that_was_replaced(client, monkeypatch):
+    order, _ = add_order('cancelled')
+    monkeypatch.setattr(
+        reconcile_pending_payos_payments,
+        'get_payment_link_info',
+        lambda link: {'status': 'PAID', 'amountPaid': PRICE},
+    )
+    monkeypatch.setattr(
+        reconcile_pending_payos_payments, 'GRACE_PERIOD_MINUTES', 0
+    )
+    reconcile_pending_payos_payments.reconcile()
+    assert state(order)[0] == 'active'

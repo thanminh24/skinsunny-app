@@ -60,6 +60,17 @@ class Subscription(UUIDMixin, TimestampMixin, Base):
     )
 
     @property
+    def awaits_payment(self) -> bool:
+        """Whether a payment for this order may still start the plan.
+
+        Opening a newer checkout cancels the older one, but its payment page
+        stays open and can be paid. An end date means the plan has started.
+        """
+        return self.status == 'pending_payment' or (
+            self.status == 'cancelled' and self.expires_at is None
+        )
+
+    @property
     def days_remaining(self) -> int | None:
         if not self.expires_at:
             return None

@@ -1,7 +1,8 @@
-"""Reconcile subscriptions stuck in pending_payment when PayOS already confirms PAID.
+"""Reconcile unpaid subscriptions when PayOS already confirms PAID.
 
 Covers the gap where the PayOS webhook is dropped and the user never returns to
-the app to trigger the /subscriptions/verify fallback. Intended to run on a
+the app to trigger the /subscriptions/verify fallback. Also looks at recent
+checkouts that a newer one replaced, since their payment page stays open. Intended to run on a
 schedule via crontab (see docs/deployment-guide.md).
 
 Prints one line per stuck subscription: ACTIVATED / STILL_PENDING / ERROR.
@@ -15,6 +16,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from sqlalchemy import and_, or_
+
 from app.core.db import SessionLocal
 from app.modules.billing.models import Subscription
 from app.modules.billing.payos_client import get_payment_link_info
@@ -24,18 +27,27 @@ from app.modules.billing.subscription_manager import (
 
 # Give the webhook + return-URL fallback a window to activate normally before we intervene.
 GRACE_PERIOD_MINUTES = 15
+# Older replaced checkouts are not asked about again on every run.
+REPLACED_CHECKOUT_DAYS = 7
 
 
 def reconcile() -> None:
     db = SessionLocal()
     try:
-        cutoff = datetime.now(timezone.utc) - timedelta(
-            minutes=GRACE_PERIOD_MINUTES
-        )
+        now = datetime.now(timezone.utc)
+        cutoff = now - timedelta(minutes=GRACE_PERIOD_MINUTES)
+        oldest_replaced = now - timedelta(days=REPLACED_CHECKOUT_DAYS)
         stuck = (
             db.query(Subscription)
             .filter(
-                Subscription.status == 'pending_payment',
+                or_(
+                    Subscription.status == 'pending_payment',
+                    and_(
+                        Subscription.status == 'cancelled',
+                        Subscription.expires_at.is_(None),
+                        Subscription.started_at > oldest_replaced,
+                    ),
+                ),
                 Subscription.started_at < cutoff,
                 Subscription.payos_payment_link_id.isnot(None),
             )
